@@ -9,3 +9,4 @@
 *.py text eol=lf
 *.json text eol=lf
 Dockerfile text eol=lf
+Jenkinsfile text eol=lf
