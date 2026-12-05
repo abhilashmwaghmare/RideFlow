@@ -1,0 +1,73 @@
+# ==============================================================================
+# RIDEFLOW — Prometheus SRE Alerting Rules (Golden Signals + Free-Tier Memory)
+# ==============================================================================
+
+groups:
+  - name: rideflow.availability
+    interval: 15s
+    rules:
+      - alert: RideFlowServiceDown
+        expr: up{job!="prometheus"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: platform-sre
+        annotations:
+          summary: "RideFlow microservice {{ $labels.job }} is DOWN"
+          description: "Prometheus failed to scrape {{ $labels.instance }} ({{ $labels.job }}) for more than 1 minute."
+
+  - name: rideflow.golden_signals
+    interval: 30s
+    rules:
+      - alert: RideFlowHighHttpErrorRate
+        expr: |
+          (
+            sum by (service) (rate(rideflow_http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(rideflow_http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 3m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "High 5xx error rate on {{ $labels.service }}"
+          description: "{{ $labels.service }} 5xx error ratio exceeded 5% over the last 5 minutes (current: {{ $value | humanizePercentage }})."
+
+      - alert: RideFlowHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(rideflow_http_request_duration_seconds_bucket[5m]))
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Elevated P95 latency on {{ $labels.service }}"
+          description: "P95 HTTP latency on {{ $labels.service }} exceeded 1.5s for 5 minutes (current: {{ $value | humanizeDuration }})."
+
+  - name: rideflow.free_tier_memory
+    interval: 30s
+    rules:
+      - alert: RideFlowNodeHeapNearFreeTierCap
+        expr: rideflow_nodejs_heap_size_used_bytes > 44040192
+        for: 3m
+        labels:
+          severity: warning
+          team: platform-sre
+        annotations:
+          summary: "Node.js heap approaching 48 MiB cap on {{ $labels.service }}"
+          description: "{{ $labels.service }} V8 heap usage is {{ $value | humanize1024 }}B (> 42 MiB of 48 MiB --max-old-space-size cap)."
+
+      - alert: RideFlowMatchingUnmatchedSpike
+        expr: |
+          sum(rate(rideflow_matching_requests_total{operation="dispatch",outcome="unmatched"}[5m])) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          team: dispatch
+        annotations:
+          summary: "Unmatched ride dispatch spike detected"
+          description: "More than 0.2 rides/sec are failing to match nearby verified drivers. Check online driver supply or PostGIS health."

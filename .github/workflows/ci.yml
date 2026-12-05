@@ -1,0 +1,137 @@
+name: RideFlow CI — Build, Test, Docker & Trivy Scan
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  node-build-and-test:
+    name: Node.js 20 Workspaces (Build, Typecheck & Unit Tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm install
+
+      - name: Build @rideflow/shared and all services + frontends
+        run: npm run build
+
+      - name: Run unit tests across workspaces
+        run: npm test
+
+  python-services-test:
+    name: Python 3.11 FastAPI Services (Syntax & Unit Tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify matching-service & analytics-service syntax and unit tests
+        run: |
+          python -m py_compile services/matching-service/app/*.py services/analytics-service/app/*.py
+          PYTHONPATH=services/matching-service python -m unittest discover -s services/matching-service/tests -v
+          PYTHONPATH=services/analytics-service python -m unittest discover -s services/analytics-service/tests -v
+
+  docker-compose-and-security:
+    name: Docker Compose Validation, Image Build & Trivy Security Scan
+    runs-on: ubuntu-latest
+    needs: [node-build-and-test, python-services-test]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml (light & full profiles)
+        run: |
+          cp .env.example .env
+          docker compose --profile light config --quiet
+          docker compose --profile full config --quiet
+
+      - name: Build Docker images (light Free-Tier stack)
+        run: docker compose --profile light build
+
+      - name: Run Trivy filesystem vulnerability & IaC scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+      - name: Run Trivy image scan on api-gateway
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: rideflow-api-gateway:latest
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "0"
+
+  publish-ghcr:
+    name: Publish Container Images to GHCR (Optional for Kubernetes/Helm)
+    runs-on: ubuntu-latest
+    needs: [docker-compose-and-security]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ENABLE_GHCR_PUSH == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api-gateway, context: ".", dockerfile: services/api-gateway/Dockerfile }
+          - { name: auth-service, context: ".", dockerfile: services/auth-service/Dockerfile }
+          - { name: user-service, context: ".", dockerfile: services/user-service/Dockerfile }
+          - { name: driver-service, context: ".", dockerfile: services/driver-service/Dockerfile }
+          - { name: ride-booking-service, context: ".", dockerfile: services/ride-booking-service/Dockerfile }
+          - { name: matching-service, context: services/matching-service, dockerfile: services/matching-service/Dockerfile }
+          - { name: location-service, context: ".", dockerfile: services/location-service/Dockerfile }
+          - { name: fare-payment-service, context: ".", dockerfile: services/fare-payment-service/Dockerfile }
+          - { name: notification-service, context: ".", dockerfile: services/notification-service/Dockerfile }
+          - { name: analytics-service, context: services/analytics-service, dockerfile: services/analytics-service/Dockerfile }
+          - { name: nginx, context: ".", dockerfile: infrastructure/nginx/Dockerfile }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Normalize lowercase GHCR owner
+        id: meta
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push ghcr.io/${{ steps.meta.outputs.owner }}/${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.owner }}/${{ matrix.name }}:latest
+            ghcr.io/${{ steps.meta.outputs.owner }}/${{ matrix.name }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

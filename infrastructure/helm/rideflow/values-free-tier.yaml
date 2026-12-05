@@ -1,0 +1,8 @@
+# AWS Free-Tier / Single-Node Minikube/kind override profile (1 GiB RAM safe)
+eventBus: "redis"
+nodeOptions: "--max-old-space-size=48"
+
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 1

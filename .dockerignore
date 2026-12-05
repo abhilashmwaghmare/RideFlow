@@ -1,0 +1,26 @@
+# Shrink Docker build context by >90% for fast local & EC2 builds
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
+README.md
+AGENTS.md
+docs/
+monitoring/
+scripts/
+infrastructure/kubernetes/
+infrastructure/helm/
+infrastructure/terraform/
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/*.log
+**/*.tsbuildinfo
+.vscode
+.idea

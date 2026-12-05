@@ -1,0 +1,14 @@
+# Copy to terraform.tfvars and adjust before running `terraform apply`
+aws_region          = "ap-south-1"
+environment         = "training"
+instance_type       = "t3.micro"
+ssh_key_name        = "your-ec2-keypair-name"
+allowed_ssh_cidr    = "YOUR.PUBLIC.IP.ADDR/32"
+root_volume_size_gb = 20
+
+# Keep all optional services false for $0 AWS Free Tier survival
+enable_s3_artifacts = false
+enable_ecr          = false
+enable_cloudwatch   = false
+enable_rds          = false
+enable_eks          = false

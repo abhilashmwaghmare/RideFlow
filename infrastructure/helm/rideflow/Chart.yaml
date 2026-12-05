@@ -1,0 +1,12 @@
+apiVersion: v2
+name: rideflow
+description: Parameterized Helm chart for the RIDEFLOW real-time ride-hailing microservices platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - rideflow
+  - microservices
+  - postgis
+  - redis
+  - devops

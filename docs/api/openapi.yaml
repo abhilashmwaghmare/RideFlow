@@ -1,0 +1,302 @@
+openapi: 3.0.3
+info:
+  title: RIDEFLOW Real-Time Ride-Hailing Platform API
+  version: 1.0.0
+  description: |
+    Unified REST API routed through Nginx (:80) -> API Gateway (:8000) across all 10 RideFlow microservices.
+    Distance/ETA routes without an external routing API are explicitly labeled `isSimulated: true` (`haversine-simulated`).
+    Payments are simulated (`isSimulatedPayment: true`) with zero real card storage.
+servers:
+  - url: http://localhost/api
+    description: Local / EC2 Nginx Edge Proxy
+  - url: http://localhost:8000/api
+    description: Direct API Gateway
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Coordinates:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Aggregated downstream health check
+      security: []
+      responses:
+        "200": { description: Gateway and downstream microservice health map }
+
+  /auth/register:
+    post:
+      summary: Register a new customer or driver account
+      security: []
+      responses:
+        "201": { description: User created with accessToken & refreshToken }
+        "409": { description: Email or phone already exists }
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT pair
+      security: []
+      responses:
+        "200": { description: Authenticated user + JWT access & refresh tokens }
+        "401": { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      summary: Rotate revocable refresh token
+      security: []
+      responses:
+        "200": { description: New accessToken & refreshToken }
+  /auth/logout:
+    post:
+      summary: Revoke refresh token and blacklist access JTI in Redis
+      responses:
+        "200": { description: Logged out }
+  /auth/me:
+    get:
+      summary: Get current authenticated user
+      responses:
+        "200": { description: User profile }
+
+  /users/me:
+    get:
+      summary: Get current customer profile (including PostGIS home_location)
+      responses:
+        "200": { description: Customer profile }
+    patch:
+      summary: Update customer profile & emergency contacts
+      responses:
+        "200": { description: Updated profile }
+  /users:
+    get:
+      summary: List users (Admin RBAC)
+      responses:
+        "200": { description: Paginated users }
+  /users/{id}/status:
+    patch:
+      summary: Update account status active/suspended/deleted (Admin RBAC)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated user status }
+
+  /drivers/onboard:
+    post:
+      summary: Submit driver license and initial vehicle for verification
+      responses:
+        "201": { description: Driver profile created in pending status }
+  /drivers/me:
+    get:
+      summary: Get authenticated driver profile & vehicles
+      responses:
+        "200": { description: Driver detail }
+  /drivers/me/status:
+    patch:
+      summary: Toggle online/available status synced to PostgreSQL + Redis GEO
+      responses:
+        "200": { description: Updated driver status }
+  /drivers:
+    get:
+      summary: List all drivers for Admin verification queue
+      responses:
+        "200": { description: Driver directory }
+  /drivers/{id}/verify:
+    patch:
+      summary: Verify, reject, or suspend a driver (Admin RBAC)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Verification status updated }
+
+  /rides:
+    post:
+      summary: Create a ride request and trigger PostGIS driver matching
+      responses:
+        "201": { description: Ride created with Haversine simulation metadata & match status }
+    get:
+      summary: List rides scoped to current customer, driver, or admin
+      responses:
+        "200": { description: Ride history list }
+  /rides/{id}:
+    get:
+      summary: Get single ride detail with immutable ride_status_history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Ride detail + status audit trail }
+  /rides/{id}/status:
+    patch:
+      summary: Advance ride state (DRIVER_ARRIVED -> IN_PROGRESS -> COMPLETED)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated ride (+ simulated payment capture on COMPLETED) }
+  /rides/{id}/cancel:
+    post:
+      summary: Cancel a non-terminal ride and release driver availability
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Ride cancelled }
+  /rides/{id}/rate:
+    post:
+      summary: Submit 1-5 star post-ride rating
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201": { description: Rating stored and average updated }
+
+  /matching/dispatch:
+    post:
+      summary: Dispatch ride to nearest eligible driver via PostGIS ST_DWithin + Redis SET NX EX 15 lock
+      responses:
+        "200": { description: Match offer created or unmatched reason }
+  /matching/offers/pending:
+    get:
+      summary: List active non-expired ride offers for authenticated driver
+      responses:
+        "200": { description: Pending ride offers }
+  /matching/offers/{offerId}/respond:
+    post:
+      summary: Accept or decline a ride offer (decline triggers automatic fallback dispatch)
+      parameters:
+        - name: offerId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Offer decision applied }
+  /matching/nearby-drivers:
+    get:
+      summary: Query PostGIS ST_DWithin for nearby available verified drivers
+      responses:
+        "200": { description: Nearby drivers with Haversine simulated ETAs }
+
+  /locations/update:
+    post:
+      summary: Push driver GPS coordinates to Redis GEO, PostGIS & Socket.IO
+      responses:
+        "200": { description: Coordinates recorded }
+  /locations/nearby:
+    get:
+      summary: Query Redis GEOSEARCH (with PostGIS fallback) for nearby drivers
+      responses:
+        "200": { description: Nearby drivers }
+  /locations/drivers:
+    get:
+      summary: Get full live fleet coordinates (Admin RBAC)
+      responses:
+        "200": { description: Fleet markers }
+  /locations/simulator/start:
+    post:
+      summary: Start classroom GPS movement simulator (Admin RBAC)
+      responses:
+        "200": { description: Simulator running }
+  /locations/simulator/stop:
+    post:
+      summary: Stop classroom GPS movement simulator (Admin RBAC)
+      responses:
+        "200": { description: Simulator stopped }
+
+  /fares/rules:
+    get:
+      summary: List dynamic fare rules across ECONOMY, COMFORT, XL
+      responses:
+        "200": { description: Fare rules }
+  /fares/rules/{vehicleClass}:
+    patch:
+      summary: Update fare rule / surge multiplier (Admin RBAC)
+      parameters:
+        - name: vehicleClass
+          in: path
+          required: true
+          schema: { type: string, enum: [ECONOMY, COMFORT, XL] }
+      responses:
+        "200": { description: Updated fare rule }
+  /fares/estimate:
+    post:
+      summary: Estimate dynamic fare using Haversine simulated route
+      responses:
+        "200": { description: Itemized estimates across vehicle classes }
+  /payments/process:
+    post:
+      summary: Capture idempotent simulated payment & issue digital receipt
+      responses:
+        "201": { description: Simulated receipt created }
+  /payments/ride/{rideId}:
+    get:
+      summary: Fetch digital receipt for a completed ride
+      parameters:
+        - name: rideId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Payment receipt }
+  /payments/history:
+    get:
+      summary: List payment / earnings history scoped by role
+      responses:
+        "200": { description: Payment history }
+
+  /notifications:
+    get:
+      summary: Fetch persistent push notifications & unread count
+      responses:
+        "200": { description: Notifications list }
+  /notifications/read-all:
+    patch:
+      summary: Mark all notifications read
+      responses:
+        "200": { description: Count marked read }
+
+  /analytics/overview:
+    get:
+      summary: Platform KPI overview from PostgreSQL views (Admin RBAC)
+      responses:
+        "200": { description: Overview metrics }
+  /analytics/daily:
+    get:
+      summary: Daily rides & simulated revenue trend (Admin RBAC)
+      responses:
+        "200": { description: Time-series points }
+  /analytics/drivers:
+    get:
+      summary: Driver performance & earnings leaderboard (Admin RBAC)
+      responses:
+        "200": { description: Driver metrics }
+  /analytics/ride-status-breakdown:
+    get:
+      summary: Ride counts by lifecycle status & vehicle class (Admin RBAC)
+      responses:
+        "200": { description: Breakdown charts data }
+  /analytics/pickup-heatmap:
+    get:
+      summary: Recent PostGIS pickup coordinates for demand heatmap (Admin RBAC)
+      responses:
+        "200": { description: Heatmap points }

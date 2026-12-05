@@ -1,0 +1,83 @@
+name: RideFlow CD — Deploy to AWS Free-Tier EC2 with Auto-Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Docker Compose profile (light for Free Tier 1 GiB RAM, full for Kafka + Monitoring)"
+        required: true
+        default: "light"
+        type: choice
+        options:
+          - light
+          - full
+  workflow_run:
+    workflows: ["RideFlow CI — Build, Test, Docker & Trivy Scan"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy-ec2:
+    name: Deploy to EC2, Health Check, Smoke Test & Auto-Rollback
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    environment: production
+    steps:
+      - name: Deploy via SSH with automated rollback on failure
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script_stop: true
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ vars.EC2_APP_DIR || '/opt/rideflow' }}"
+            PROFILE="${{ github.event.inputs.profile || 'light' }}"
+
+            cd "${APP_DIR}"
+            PREVIOUS_SHA=$(git rev-parse HEAD)
+            echo "==> Previous deployed commit: ${PREVIOUS_SHA}"
+
+            rollback() {
+              echo "!!! Deployment verification FAILED — rolling back to ${PREVIOUS_SHA}..."
+              git checkout -f "${PREVIOUS_SHA}"
+              docker compose --profile "${PROFILE}" up -d --build
+              echo "!!! Rollback completed to ${PREVIOUS_SHA}."
+              exit 1
+            }
+
+            echo "==> Fetching latest main branch..."
+            git fetch origin main
+            git checkout -f origin/main
+
+            if [ ! -f .env ]; then
+              cp .env.example .env
+            fi
+
+            echo "==> Building and starting RIDEFLOW (${PROFILE} profile)..."
+            docker compose --profile "${PROFILE}" up -d --build --remove-orphans || rollback
+
+            echo "==> Waiting for Nginx & API Gateway health checks..."
+            HEALTHY=false
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1/healthz >/dev/null 2>&1 && curl -fsS http://127.0.0.1/api/health >/dev/null 2>&1; then
+                HEALTHY=true
+                break
+              fi
+              sleep 4
+            done
+
+            if [ "${HEALTHY}" != "true" ]; then
+              rollback
+            fi
+
+            echo "==> Running end-to-end ride workflow smoke test..."
+            chmod +x scripts/smoke-test.sh
+            ./scripts/smoke-test.sh http://127.0.0.1 || rollback
+
+            echo "==> Pruning dangling build cache to preserve Free-Tier 20 GiB EBS disk..."
+            docker image prune -f >/dev/null 2>&1 || true
+
+            echo "==> RIDEFLOW deployment succeeded at $(git rev-parse --short HEAD)!"

@@ -1,0 +1,102 @@
+global:
+  imageRegistry: "ghcr.io/rideflow"
+  imageTag: "latest"
+  imagePullPolicy: IfNotPresent
+
+appMode: "AWS_MODE"
+eventBus: "redis"
+nodeOptions: "--max-old-space-size=48"
+logLevel: "info"
+corsOrigin: "http://rideflow.local"
+
+secrets:
+  create: true
+  postgresDb: "rideflow"
+  postgresUser: "rideflow"
+  postgresPassword: "CHANGE_ME_STRONG_DB_PASSWORD"
+  jwtAccessSecret: "CHANGE_ME_MIN_32_CHARS_ACCESS_SECRET"
+  jwtRefreshSecret: "CHANGE_ME_MIN_32_CHARS_REFRESH_SECRET"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: rideflow.local
+
+hpa:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targets:
+    - api-gateway
+    - ride-booking-service
+    - matching-service
+    - location-service
+
+services:
+  api-gateway:
+    port: 8000
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 40Mi
+    memoryLimit: 64Mi
+  auth-service:
+    port: 8001
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 40Mi
+    memoryLimit: 64Mi
+  user-service:
+    port: 8002
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 36Mi
+    memoryLimit: 56Mi
+  driver-service:
+    port: 8003
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 36Mi
+    memoryLimit: 56Mi
+  ride-booking-service:
+    port: 8004
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 40Mi
+    memoryLimit: 64Mi
+  matching-service:
+    port: 8005
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 48Mi
+    memoryLimit: 72Mi
+  location-service:
+    port: 8006
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 40Mi
+    memoryLimit: 64Mi
+  fare-payment-service:
+    port: 8007
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 36Mi
+    memoryLimit: 56Mi
+  notification-service:
+    port: 8008
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 36Mi
+    memoryLimit: 56Mi
+  analytics-service:
+    port: 8009
+    replicas: 1
+    healthPath: /health
+    memoryRequest: 48Mi
+    memoryLimit: 72Mi
+  nginx:
+    port: 80
+    replicas: 1
+    healthPath: /healthz
+    memoryRequest: 16Mi
+    memoryLimit: 32Mi

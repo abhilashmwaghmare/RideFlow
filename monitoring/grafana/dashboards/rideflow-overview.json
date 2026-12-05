@@ -1,0 +1,197 @@
+{
+  "uid": "rideflow-platform-overview",
+  "title": "RideFlow — Golden Signals & AWS Free-Tier Health",
+  "description": "Real-time SRE dashboard covering all 10 RideFlow microservices, latency, errors, matching dispatch outcomes, and 48 MiB V8 heap budget.",
+  "tags": ["rideflow", "microservices", "sre", "free-tier"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Microservices UP (Target: 10)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(up{job!=\"prometheus\"} == 1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "orange", "value": 8 },
+              { "color": "green", "value": 10 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total HTTP Throughput (req/s)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rideflow_http_requests_total[5m]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "decimals": 2 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "5xx Error Rate (%)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (sum(rate(rideflow_http_requests_total{status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(rideflow_http_requests_total[5m])), 0.001))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Max Node.js Heap Used (Cap: 48 MiB)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(rideflow_nodejs_heap_size_used_bytes)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 37748736 },
+              { "color": "red", "value": 44040192 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "HTTP Requests / sec by Service",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service) (rate(rideflow_http_requests_total[1m]))",
+          "legendFormat": "{{ service }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "reqps" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "P95 HTTP Latency by Service (seconds)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(rideflow_http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{ service }} p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "s" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Node.js V8 Heap Used per Service (Free-Tier 48 MiB Cap)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rideflow_nodejs_heap_size_used_bytes",
+          "legendFormat": "{{ service }} heap"
+        },
+        {
+          "refId": "B",
+          "expr": "rideflow_process_resident_memory_bytes",
+          "legendFormat": "{{ service }} rss"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "PostGIS Matching Dispatch & Analytics Query Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "rideflow-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (operation, outcome) (rate(rideflow_matching_requests_total[5m]))",
+          "legendFormat": "matching:{{ operation }}:{{ outcome }}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (endpoint) (rate(rideflow_analytics_queries_total[5m]))",
+          "legendFormat": "analytics:{{ endpoint }}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "ops" },
+        "overrides": []
+      }
+    }
+  ]
+}

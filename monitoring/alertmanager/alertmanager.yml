@@ -1,0 +1,48 @@
+# ==============================================================================
+# RIDEFLOW — Prometheus Alertmanager Configuration (32m RAM target)
+# Routes critical and warning alerts cleanly with inhibition rules.
+# Replace placeholder webhook URL with Slack/PagerDuty/Teams endpoint in AWS_MODE.
+# ==============================================================================
+
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ["alertname", "service", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: rideflow-default
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: rideflow-critical
+      group_wait: 15s
+      repeat_interval: 1h
+    - matchers:
+        - severity = "warning"
+      receiver: rideflow-warning
+      repeat_interval: 6h
+
+inhibit_rules:
+  # Suppress warning alerts on a service when that service is already DOWN (critical)
+  - source_matchers:
+      - alertname = "RideFlowServiceDown"
+    target_matchers:
+      - severity = "warning"
+    equal: ["service"]
+
+receivers:
+  # Local/classroom default: valid no-op receivers (inspect active alerts at :9093 UI).
+  # In production, uncomment slack_configs or webhook_configs with your secret endpoint.
+  - name: rideflow-default
+
+  - name: rideflow-critical
+    # webhook_configs:
+    #   - url: "https://hooks.slack.com/services/REPLACE/ME/CRITICAL"
+    #     send_resolved: true
+
+  - name: rideflow-warning
+    # webhook_configs:
+    #   - url: "https://hooks.slack.com/services/REPLACE/ME/WARNING"
+    #     send_resolved: true

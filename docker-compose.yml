@@ -1,0 +1,558 @@
+name: rideflow
+
+x-node-common-env: &node-common-env
+  APP_MODE: ${APP_MODE:-LOCAL_MODE}
+  NODE_ENV: ${NODE_ENV:-production}
+  NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=48}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  EVENT_BUS: ${EVENT_BUS:-redis}
+  KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+  KAFKA_CLIENT_ID: ${KAFKA_CLIENT_ID:-rideflow}
+  KAFKA_GROUP_PREFIX: ${KAFKA_GROUP_PREFIX:-rideflow}
+  DATABASE_URL: ${DATABASE_URL:-postgresql://rideflow:rideflow_dev_password_change_me@postgres:5432/rideflow}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change_me_access_secret_min_32_chars_rideflow_2026}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change_me_refresh_secret_min_32_chars_rideflow_2026}
+  JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+  JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+  CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+  OTEL_ENABLED: ${OTEL_ENABLED:-false}
+
+x-python-common-env: &python-common-env
+  APP_MODE: ${APP_MODE:-LOCAL_MODE}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  EVENT_BUS: ${EVENT_BUS:-redis}
+  KAFKA_BROKERS: ${KAFKA_BROKERS:-kafka:9092}
+  DATABASE_URL: ${DATABASE_URL:-postgresql://rideflow:rideflow_dev_password_change_me@postgres:5432/rideflow}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+  PYTHONUNBUFFERED: "1"
+
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # ============================================================================
+  # Data & Messaging Infrastructure
+  # ============================================================================
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: rideflow-postgres
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 192m
+    memswap_limit: 512m
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rideflow}
+      POSTGRES_USER: ${POSTGRES_USER:-rideflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rideflow_dev_password_change_me}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - max_connections=40
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/migrations/001_init_postgis.sql:/docker-entrypoint-initdb.d/01_init_postgis.sql:ro
+      - ./database/seeds/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rideflow} -d ${POSTGRES_DB:-rideflow}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: rideflow-redis
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 128m
+    command:
+      - redis-server
+      - --maxmemory
+      - 48mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: rideflow-kafka
+    profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 512m
+    environment:
+      CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  # ============================================================================
+  # 10 Microservices (Free-Tier Memory-Capped)
+  # ============================================================================
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    container_name: rideflow-api-gateway
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 192m
+    environment:
+      <<: *node-common-env
+      PORT: ${API_GATEWAY_PORT:-8000}
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL:-http://auth-service:8001}
+      USER_SERVICE_URL: ${USER_SERVICE_URL:-http://user-service:8002}
+      DRIVER_SERVICE_URL: ${DRIVER_SERVICE_URL:-http://driver-service:8003}
+      RIDE_BOOKING_SERVICE_URL: ${RIDE_BOOKING_SERVICE_URL:-http://ride-booking-service:8004}
+      MATCHING_SERVICE_URL: ${MATCHING_SERVICE_URL:-http://matching-service:8005}
+      LOCATION_SERVICE_URL: ${LOCATION_SERVICE_URL:-http://location-service:8006}
+      FARE_PAYMENT_SERVICE_URL: ${FARE_PAYMENT_SERVICE_URL:-http://fare-payment-service:8007}
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL:-http://notification-service:8008}
+      ANALYTICS_SERVICE_URL: ${ANALYTICS_SERVICE_URL:-http://analytics-service:8009}
+    ports:
+      - "${API_GATEWAY_PORT:-8000}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    container_name: rideflow-auth-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 192m
+    environment:
+      <<: *node-common-env
+      PORT: ${AUTH_SERVICE_PORT:-8001}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
+    ports:
+      - "${AUTH_SERVICE_PORT:-8001}:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8001/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    container_name: rideflow-user-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 56m
+    memswap_limit: 168m
+    environment:
+      <<: *node-common-env
+      PORT: ${USER_SERVICE_PORT:-8002}
+    ports:
+      - "${USER_SERVICE_PORT:-8002}:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8002/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  driver-service:
+    build:
+      context: .
+      dockerfile: services/driver-service/Dockerfile
+    container_name: rideflow-driver-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 56m
+    memswap_limit: 168m
+    environment:
+      <<: *node-common-env
+      PORT: ${DRIVER_SERVICE_PORT:-8003}
+    ports:
+      - "${DRIVER_SERVICE_PORT:-8003}:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8003/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  ride-booking-service:
+    build:
+      context: .
+      dockerfile: services/ride-booking-service/Dockerfile
+    container_name: rideflow-ride-booking-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 192m
+    environment:
+      <<: *node-common-env
+      PORT: ${RIDE_BOOKING_SERVICE_PORT:-8004}
+      MATCHING_SERVICE_URL: ${MATCHING_SERVICE_URL:-http://matching-service:8005}
+      FARE_PAYMENT_SERVICE_URL: ${FARE_PAYMENT_SERVICE_URL:-http://fare-payment-service:8007}
+      AVG_CITY_SPEED_KMH: ${AVG_CITY_SPEED_KMH:-28}
+    ports:
+      - "${RIDE_BOOKING_SERVICE_PORT:-8004}:8004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8004/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  matching-service:
+    build:
+      context: ./services/matching-service
+      dockerfile: Dockerfile
+    container_name: rideflow-matching-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 72m
+    memswap_limit: 216m
+    environment:
+      <<: *python-common-env
+      PORT: ${MATCHING_SERVICE_PORT:-8005}
+      MATCHING_RADIUS_METERS: ${MATCHING_RADIUS_METERS:-5000}
+      MATCHING_OFFER_TTL_SECONDS: ${MATCHING_OFFER_TTL_SECONDS:-15}
+      AVG_CITY_SPEED_KMH: ${AVG_CITY_SPEED_KMH:-28}
+    ports:
+      - "${MATCHING_SERVICE_PORT:-8005}:8005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  location-service:
+    build:
+      context: .
+      dockerfile: services/location-service/Dockerfile
+    container_name: rideflow-location-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 192m
+    environment:
+      <<: *node-common-env
+      PORT: ${LOCATION_SERVICE_PORT:-8006}
+      SIMULATION_CENTER_LAT: ${SIMULATION_CENTER_LAT:-12.9716}
+      SIMULATION_CENTER_LNG: ${SIMULATION_CENTER_LNG:-77.5946}
+    ports:
+      - "${LOCATION_SERVICE_PORT:-8006}:8006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8006/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  fare-payment-service:
+    build:
+      context: .
+      dockerfile: services/fare-payment-service/Dockerfile
+    container_name: rideflow-fare-payment-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 56m
+    memswap_limit: 168m
+    environment:
+      <<: *node-common-env
+      PORT: ${FARE_PAYMENT_SERVICE_PORT:-8007}
+      AVG_CITY_SPEED_KMH: ${AVG_CITY_SPEED_KMH:-28}
+    ports:
+      - "${FARE_PAYMENT_SERVICE_PORT:-8007}:8007"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8007/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    container_name: rideflow-notification-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 56m
+    memswap_limit: 168m
+    environment:
+      <<: *node-common-env
+      PORT: ${NOTIFICATION_SERVICE_PORT:-8008}
+    ports:
+      - "${NOTIFICATION_SERVICE_PORT:-8008}:8008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8008/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  analytics-service:
+    build:
+      context: ./services/analytics-service
+      dockerfile: Dockerfile
+    container_name: rideflow-analytics-service
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 72m
+    memswap_limit: 216m
+    environment:
+      <<: *python-common-env
+      PORT: ${ANALYTICS_SERVICE_PORT:-8009}
+    ports:
+      - "${ANALYTICS_SERVICE_PORT:-8009}:8009"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8009/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  # ============================================================================
+  # Edge Reverse Proxy & Static Frontend Delivery (Zero Vite Dev Servers)
+  # ============================================================================
+  nginx:
+    build:
+      context: .
+      dockerfile: infrastructure/nginx/Dockerfile
+    container_name: rideflow-nginx
+    profiles: ["light", "full"]
+    restart: unless-stopped
+    mem_limit: 32m
+    memswap_limit: 64m
+    ports:
+      - "${PUBLIC_PORT:-80}:80"
+    volumes:
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      location-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  # ============================================================================
+  # Observability Stack (`full` profile only — 256m combined RAM ceiling)
+  # ============================================================================
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: rideflow-prometheus
+    profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 80m
+    memswap_limit: 192m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=256MB
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  grafana:
+    image: grafana/grafana-oss:11.2.2
+    container_name: rideflow-grafana
+    profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 80m
+    memswap_limit: 192m
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-rideflow_grafana_change_me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  loki:
+    image: grafana/loki:3.1.1
+    container_name: rideflow-loki
+    profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 160m
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "${LOKI_PORT:-3100}:3100"
+    volumes:
+      - ./monitoring/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: rideflow-alertmanager
+    profiles: ["full"]
+    restart: unless-stopped
+    mem_limit: 32m
+    memswap_limit: 64m
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+    ports:
+      - "${ALERTMANAGER_PORT:-9093}:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    logging: *default-logging
+    networks:
+      - rideflow-net
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  rideflow-net:
+    driver: bridge

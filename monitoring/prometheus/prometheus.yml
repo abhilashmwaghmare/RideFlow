@@ -1,0 +1,104 @@
+# ==============================================================================
+# RIDEFLOW — Prometheus Configuration (`--profile full`, 80m RAM target)
+# Scrapes all 10 microservices on ports 8000-8009 every 15 seconds.
+# ==============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    platform: rideflow
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: api-gateway
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api-gateway:8000"]
+        labels:
+          service: api-gateway
+          runtime: node
+
+  - job_name: auth-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["auth-service:8001"]
+        labels:
+          service: auth-service
+          runtime: node
+
+  - job_name: user-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["user-service:8002"]
+        labels:
+          service: user-service
+          runtime: node
+
+  - job_name: driver-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["driver-service:8003"]
+        labels:
+          service: driver-service
+          runtime: node
+
+  - job_name: ride-booking-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["ride-booking-service:8004"]
+        labels:
+          service: ride-booking-service
+          runtime: node
+
+  - job_name: matching-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["matching-service:8005"]
+        labels:
+          service: matching-service
+          runtime: python
+
+  - job_name: location-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["location-service:8006"]
+        labels:
+          service: location-service
+          runtime: node
+
+  - job_name: fare-payment-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["fare-payment-service:8007"]
+        labels:
+          service: fare-payment-service
+          runtime: node
+
+  - job_name: notification-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["notification-service:8008"]
+        labels:
+          service: notification-service
+          runtime: node
+
+  - job_name: analytics-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["analytics-service:8009"]
+        labels:
+          service: analytics-service
+          runtime: python
