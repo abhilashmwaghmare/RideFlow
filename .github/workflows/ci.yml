@@ -23,16 +23,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: npm
 
       - name: Install workspace dependencies
-        run: npm install
-
-      - name: Typecheck all workspaces
-        run: npm run typecheck
+        run: npm install --no-audit --no-fund
 
       - name: Build @rideflow/shared and all services + frontends
         run: npm run build
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
 
       - name: Run unit tests across workspaces
         run: npm test
