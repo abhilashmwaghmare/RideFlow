@@ -1,20 +1,20 @@
 # Contributing to RIDEFLOW
 
-Welcome! Follow these company-standard engineering workflows when contributing features, bug fixes, or DevOps training labs to **RIDEFLOW**.
+Welcome! Follow these company-standard engineering workflows when contributing features, bug fixes, or infrastructure improvements to **RIDEFLOW**.
 
 ## 1. Branching Strategy (Trunk-Based / Feature Branches)
 - `main` is always deployable and protected by **RideFlow CI**.
 - Create short-lived branches from `main` using clear prefixes:
   - `feat/<short-description>` — new microservice endpoint, UI feature, or IaC module
   - `fix/<short-description>` — bug fix or security patch
-  - `docs/<short-description>` — architecture docs, API specs, or curriculum updates
+  - `docs/<short-description>` — architecture docs, API specs, or deployment guide updates
   - `chore/<short-description>` — dependency or CI maintenance
 
 ## 2. Commit Message Convention (Conventional Commits)
 Format: `<type>(<scope>): <imperative summary>`
 - `feat(matching): add PostGIS fallback search radius`
 - `fix(api-gateway): handle upstream 504 timeout cleanly`
-- `docs(training): update Day 8 Kubernetes HPA walkthrough`
+- `docs(deployment): update Kubernetes HPA walkthrough`
 - `ci(security): tighten Trivy severity scan`
 
 ## 3. Non-Negotiable Architecture Rules

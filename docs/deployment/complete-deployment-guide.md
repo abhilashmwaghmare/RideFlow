@@ -144,7 +144,7 @@ Terraform automates the EC2 host, Security Group, 20 GiB encrypted EBS volume, *
 2. **Edit `terraform.tfvars`:**
    ```hcl
    aws_region          = "ap-south-1"
-   environment         = "training"
+   environment         = "dev"
    instance_type       = "t3.micro"
    ssh_key_name        = "your-ec2-keypair-name"
    allowed_ssh_cidr    = "YOUR.PUBLIC.IP/32"
@@ -256,7 +256,7 @@ Run Way 2 (or Way 3 Terraform) once so `/opt/rideflow` exists with Docker + 4 Gi
   kind create cluster --name rideflow
   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
   ```
-- **Amazon EKS:** Set `enable_eks = true` in Terraform (paid service!) or use `eksctl`, then run `aws eks update-kubeconfig --name rideflow-training-eks --region ap-south-1`.
+- **Amazon EKS:** Set `enable_eks = true` in Terraform (paid service!) or use `eksctl`, then run `aws eks update-kubeconfig --name rideflow-dev-eks --region ap-south-1`.
 
 ### Step 2: Build & Make Images Available to the Cluster
 - **For local `kind`:**

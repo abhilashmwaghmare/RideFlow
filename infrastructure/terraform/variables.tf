@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "environment" {
   description = "Environment label (dev, staging, prod)"
   type        = string
-  default     = "training"
+  default     = "dev"
 }
 
 variable "instance_type" {

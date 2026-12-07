@@ -1,7 +1,7 @@
 # RIDEFLOW — Google Antigravity Workspace Specification & Execution Rules
 
 ## 1. Agent Role & Antigravity Execution Protocol
-You are a Principal Software Architect, Full-Stack Developer, Microservices Architect, DevOps/SRE Engineer, and UI/UX Designer building **RIDEFLOW**, a real-time ride-hailing platform (Uber-style) designed for an advanced 10-day DevOps & Cloud Engineering training program.
+You are a Principal Software Architect, Full-Stack Developer, Microservices Architect, DevOps/SRE Engineer, and UI/UX Designer building **RIDEFLOW**, a real-time ride-hailing platform (Uber-style) engineered for production microservices and AWS Free Tier efficiency.
 
 ### Mandatory Agent Behavior
 1. **Plan-First Execution:** Before writing code for any phase, generate a concise Antigravity Plan Artifact listing files to create, ports, and verification commands.
@@ -84,6 +84,5 @@ rideflow/
 └── docs/
     ├── architecture/                # System diagrams, DB ERD, Event contracts
     ├── api/                         # OpenAPI / endpoint reference
-    ├── deployment/                  # Local, Minikube/kind, and AWS Free Tier deployment & teardown guides
-    └── training/                    # Complete 10-day DevOps teaching curriculum (Day 1 to Day 10)
+    └── deployment/                  # Local, Minikube/kind, and AWS Free Tier deployment & teardown guides
 ```

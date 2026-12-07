@@ -7,7 +7,7 @@
 - [ ] Shared Contracts (`shared/`)
 - [ ] Database Schema / Migrations (`database/`)
 - [ ] Infrastructure / CI-CD / Monitoring (`infrastructure/`, `monitoring/`, `.github/`)
-- [ ] Documentation / Training Curriculum (`docs/`)
+- [ ] Documentation (`docs/`)
 
 ## Engineering & Free-Tier Compliance Checklist
 - [ ] Zero hardcoded mock API data; reads/writes real PostgreSQL/PostGIS & Redis state

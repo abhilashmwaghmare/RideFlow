@@ -1,6 +1,6 @@
 # RIDEFLOW — Real-Time Ride-Hailing Platform
 
-**RIDEFLOW** is a production-styled, microservices-based ride-hailing platform built for a 10-day DevOps & Cloud Engineering training program and engineered to survive on an **AWS Free Tier `t2.micro` / `t3.micro` instance (1 GiB RAM + 4 GiB disk swap)**.
+**RIDEFLOW** is a production-styled, real-time microservices ride-hailing platform engineered to survive on an **AWS Free Tier `t2.micro` / `t3.micro` instance (1 GiB RAM + 4 GiB disk swap)**.
 
 ## Key Architectural Highlights
 - **10 Microservices** (8 Node.js 20 TypeScript + 2 Python 3.11 FastAPI) behind a single **API Gateway (`:8000`)** and **Nginx Reverse Proxy (`:80`)**.
@@ -26,7 +26,7 @@
 
 ## Step-by-Step Deployment Guides (7 Ways)
 - **Master Multi-Way Playbook:** [docs/deployment/complete-deployment-guide.md](docs/deployment/complete-deployment-guide.md) — Local Docker Compose, Manual AWS EC2 Free Tier, Terraform IaC, **Jenkins CI/CD (`Jenkinsfile`)**, GitHub Actions CI/CD, Kubernetes (`kubectl`), and Helm Charts.
-- **Focused Guides:** [Local Development](docs/deployment/local-development.md) | [Kubernetes (Minikube/kind)](docs/deployment/kubernetes-minikube-kind.md) | [AWS Free Tier & Teardown](docs/deployment/aws-free-tier-and-teardown.md) | [10-Day DevOps Curriculum](docs/training/README.md)
+- **Focused Guides:** [Local Development](docs/deployment/local-development.md) | [Kubernetes (Minikube/kind)](docs/deployment/kubernetes-minikube-kind.md) | [AWS Free Tier & Teardown](docs/deployment/aws-free-tier-and-teardown.md)
 
 ## Service Ports & Free-Tier Memory Budget
 

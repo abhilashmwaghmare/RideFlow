@@ -2,7 +2,7 @@
   "name": "rideflow",
   "version": "1.0.0",
   "private": true,
-  "description": "RIDEFLOW — Real-time ride-hailing microservices platform optimized for AWS Free Tier & 10-day DevOps training",
+  "description": "RIDEFLOW — Real-time ride-hailing microservices platform optimized for AWS Free Tier",
   "engines": {
     "node": ">=20.0.0",
     "npm": ">=10.0.0"

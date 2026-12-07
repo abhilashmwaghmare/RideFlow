@@ -63,13 +63,13 @@ Open in your browser:
 > **AWS Cost Guardrails:** Never leave `enable_eks = true` running overnight (EKS control plane costs ~\$0.10/hr = ~\$73/mo). Keep `root_volume_size_gb <= 30` and run only `--profile light` on `t3.micro`/`t2.micro`.
 
 ## 4. Complete Zero-Bill Teardown Checklist
-When your training lab or demo finishes, destroy **every** cloud resource:
+When your demo or environment is no longer needed, destroy **every** cloud resource:
 ```bash
 cd infrastructure/terraform
 terraform destroy -auto-approve
 ```
 Then confirm in the **AWS Billing & EC2 Console**:
-1. **EC2 -> Instances:** 0 running instances (`rideflow-training-ec2` terminated).
+1. **EC2 -> Instances:** 0 running instances (`rideflow-dev-ec2` terminated).
 2. **EC2 -> Volumes & Elastic IPs:** 0 unattached EBS volumes or Elastic IPs.
 3. **RDS / EKS / ECR / S3:** Confirm 0 leftover resources if optional flags were enabled.
 4. **AWS Budgets:** Ensure a \$1–\$5 zero-surprise email alert budget is active on your account.

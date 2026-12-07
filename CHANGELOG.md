@@ -17,4 +17,4 @@ All notable changes to **RIDEFLOW** follow [Keep a Changelog](https://keepachang
 - 3 production React 18 frontends (`customer-app`, `driver-app`, `admin-dashboard`) served as static Nginx `dist/` bundles.
 - 12-table PostgreSQL 16 + PostGIS 3.4 schema, GIST spatial indexes, 3 KPI views, and idempotent seeds.
 - Dual-mode Event Bus (`EVENT_BUS=redis` Pub/Sub vs `EVENT_BUS=kafka` KRaft).
-- Full observability stack (`--profile full`), Kubernetes manifests, Helm chart, AWS Free-Tier Terraform, GitHub Actions CI/CD, and 10-day DevOps curriculum.
+- Full observability stack (`--profile full`), Kubernetes manifests, Helm chart, AWS Free-Tier Terraform, GitHub Actions CI/CD, and complete architecture/deployment docs.
