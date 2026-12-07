@@ -84,5 +84,5 @@ rideflow/
 └── docs/
     ├── architecture/                # System diagrams, DB ERD, Event contracts
     ├── api/                         # OpenAPI / endpoint reference
-    └── deployment/                  # Local, Minikube/kind, and AWS Free Tier deployment & teardown guides
+    └── deployment/                  # Complete 7-way deployment playbook & Custom Domain/SSL guide
 ```
