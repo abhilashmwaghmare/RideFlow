@@ -72,7 +72,7 @@ jobs:
         run: docker compose --profile light build
 
       - name: Run Trivy filesystem vulnerability & IaC scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -81,7 +81,7 @@ jobs:
           exit-code: "0"
 
       - name: Run Trivy image scan on api-gateway
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: rideflow-api-gateway:latest
           severity: CRITICAL,HIGH

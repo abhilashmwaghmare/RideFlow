@@ -20,7 +20,7 @@ jobs:
   deploy-ec2:
     name: Deploy to EC2, Health Check, Smoke Test & Auto-Rollback
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && vars.ENABLE_EC2_DEPLOY == 'true')
     environment: production
     steps:
       - name: Deploy via SSH with automated rollback on failure
