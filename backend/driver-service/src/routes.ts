@@ -375,7 +375,7 @@ export function createDriverRouter(): Router {
   router.get(
     '/:id',
     asyncHandler(async (req, res) => {
-      const targetId = req.params.id;
+      const targetId = String(req.params.id);
       if (req.user!.role !== 'admin' && req.user!.sub !== targetId) {
         res.status(403).json({ error: 'Forbidden' });
         return;
@@ -400,7 +400,7 @@ export function createDriverRouter(): Router {
         return;
       }
 
-      const driverId = req.params.id;
+      const driverId = String(req.params.id);
       const nextStatus = parsed.data.verificationStatus;
       const forceOffline = nextStatus !== 'verified';
 

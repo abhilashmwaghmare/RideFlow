@@ -89,7 +89,7 @@ export function createFareRouter(): Router {
     '/rules/:vehicleClass',
     requireRole('admin'),
     asyncHandler(async (req, res) => {
-      const vehicleClass = req.params.vehicleClass.toUpperCase();
+      const vehicleClass = String(req.params.vehicleClass).toUpperCase();
       if (!['ECONOMY', 'COMFORT', 'XL'].includes(vehicleClass)) {
         res.status(400).json({ error: 'Invalid vehicleClass (ECONOMY, COMFORT, XL)' });
         return;
@@ -333,7 +333,7 @@ export function createPaymentRouter(eventBus: EventBus): Router {
         `SELECT id, ride_id, customer_id, driver_id, amount, currency, payment_method,
                 status, is_simulated_payment, receipt_number, fare_breakdown, paid_at, created_at
          FROM payments WHERE ride_id = $1 LIMIT 1`,
-        [req.params.rideId]
+        [String(req.params.rideId)]
       );
       if (result.rowCount === 0) {
         res.status(404).json({ error: 'Receipt not found for ride' });
@@ -393,7 +393,7 @@ export function createPaymentRouter(eventBus: EventBus): Router {
          WHERE id = $1 AND status = 'CAPTURED'
          RETURNING id, ride_id, customer_id, driver_id, amount, currency, payment_method,
                    status, is_simulated_payment, receipt_number, fare_breakdown, paid_at, created_at`,
-        [req.params.id]
+        [String(req.params.id)]
       );
       if (result.rowCount === 0) {
         res.status(404).json({ error: 'Captured payment not found' });

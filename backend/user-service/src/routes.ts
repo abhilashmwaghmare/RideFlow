@@ -218,7 +218,7 @@ export function createUserRouter(): Router {
   router.get(
     '/:id',
     asyncHandler(async (req, res) => {
-      const targetId = req.params.id;
+      const targetId = String(req.params.id);
       if (req.user!.role !== 'admin' && req.user!.sub !== targetId) {
         res.status(403).json({ error: 'Forbidden' });
         return;
@@ -246,7 +246,7 @@ export function createUserRouter(): Router {
       const result = await db.query(
         `UPDATE users SET status = $2 WHERE id = $1
          RETURNING id, email, full_name, role, status, updated_at`,
-        [req.params.id, parsed.data.status]
+        [String(req.params.id), parsed.data.status]
       );
 
       if (result.rowCount === 0) {

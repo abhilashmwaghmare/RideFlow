@@ -69,7 +69,7 @@ export function createNotificationRouter(): Router {
         `UPDATE notifications SET is_read = TRUE
          WHERE id = $1 AND user_id = $2
          RETURNING id, is_read`,
-        [req.params.id, req.user!.sub]
+        [String(req.params.id), req.user!.sub]
       );
       if (result.rowCount === 0) {
         res.status(404).json({ error: 'Notification not found' });

@@ -330,7 +330,7 @@ export function createRideRouter(eventBus: EventBus, logger: Logger): Router {
   router.get(
     '/:id',
     asyncHandler(async (req, res) => {
-      const result = await db.query(`${RIDE_SELECT_SQL} WHERE r.id = $1 LIMIT 1`, [req.params.id]);
+      const result = await db.query(`${RIDE_SELECT_SQL} WHERE r.id = $1 LIMIT 1`, [String(req.params.id)]);
       if (result.rowCount === 0) {
         res.status(404).json({ error: 'Ride not found' });
         return;
@@ -347,7 +347,7 @@ export function createRideRouter(eventBus: EventBus, logger: Logger): Router {
       const history = await db.query(
         `SELECT id, from_status, to_status, changed_by, reason, metadata, created_at
          FROM ride_status_history WHERE ride_id = $1 ORDER BY created_at ASC`,
-        [req.params.id]
+        [String(req.params.id)]
       );
 
       res.status(200).json({
@@ -376,7 +376,7 @@ export function createRideRouter(eventBus: EventBus, logger: Logger): Router {
         return;
       }
 
-      const rideId = req.params.id;
+      const rideId = String(req.params.id);
       const nextStatus = parsed.data.status as RideStatus;
       const actorId = req.user!.sub;
       const client = await db.connect();
@@ -543,7 +543,7 @@ export function createRideRouter(eventBus: EventBus, logger: Logger): Router {
     asyncHandler(async (req, res) => {
       const parsed = cancelRideSchema.safeParse(req.body ?? {});
       const reason = parsed.success ? parsed.data.reason : 'Cancelled by user';
-      const rideId = req.params.id;
+      const rideId = String(req.params.id);
       const actorId = req.user!.sub;
       const actorRole = req.user!.role;
 
@@ -651,7 +651,7 @@ export function createRideRouter(eventBus: EventBus, logger: Logger): Router {
         return;
       }
 
-      const rideId = req.params.id;
+      const rideId = String(req.params.id);
       const raterId = req.user!.sub;
       const raterRole = req.user!.role as 'customer' | 'driver';
 
