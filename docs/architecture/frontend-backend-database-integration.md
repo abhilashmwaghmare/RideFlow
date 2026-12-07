@@ -15,7 +15,7 @@ RideFlow/
 │   ├── driver-app/                        #   Mounted at /driver/   (Online toggle, offers, trip controls)
 │   └── admin-dashboard/                   #   Mounted at /admin/    (KPIs, Recharts, fleet map, simulator)
 │
-├── services/                              # BACKEND LAYER (10 Microservices: 8 Node 20 TS + 2 Python FastAPI)
+├── backend/                              # BACKEND LAYER (10 Microservices: 8 Node 20 TS + 2 Python FastAPI)
 │   ├── api-gateway/           (:8000)     #   Single entry point, JWT verify, Redis rate limit, Zod, HTTP proxy
 │   ├── auth-service/          (:8001)     #   Register, login, bcrypt, JWT + refresh token rotation
 │   ├── user-service/          (:8002)     #   Customer profiles, emergency contacts, account status
@@ -57,16 +57,16 @@ Every backend microservice reads its database and cache connection strings from 
 |---|---|---:|---|---|
 | **Central Env** | `.env` (copied from `.env.example`) | — | `DATABASE_URL`, `POSTGRES_*` | `REDIS_URL`, `REDIS_*` |
 | **Compose Wiring** | `docker-compose.yml` (`x-node-common-env`, `x-python-common-env`) | — | Passes `DATABASE_URL` | Passes `REDIS_URL` |
-| `api-gateway` | `services/api-gateway/src/config.ts` & `src/index.ts` | — | No | Yes (rate limits, JWT revocation) |
-| `auth-service` | `services/auth-service/src/config.ts` & `src/db.ts` | `max: 4` | Yes (`users`, `refresh_tokens`) | Yes (`jti` revocation) |
-| `user-service` | `services/user-service/src/db.ts` | `max: 4` | Yes (`users`, `customer_profiles`) | No |
-| `driver-service` | `services/driver-service/src/db.ts` | `max: 4` | Yes (`drivers`, `vehicles`) | Yes (GEO sync) |
-| `ride-booking-service` | `services/ride-booking-service/src/db.ts` | `max: 4` | Yes (`rides`, `ride_status_history`, `ratings`, `fare_rules`) | Via EventBus |
-| `matching-service` (Py) | `services/matching-service/app/config.py` & `app/db.py` | `maxconn=4` | Yes (`drivers`, `vehicles`, `rides`, `ride_offers`) | Yes (`SET NX EX 15` lock, Pub/Sub) |
-| `location-service` | `services/location-service/src/db.ts` | `max: 4` | Yes (`drivers`, `rides`) | Yes (`GEOADD`, `GEOSEARCH`) |
-| `fare-payment-service` | `services/fare-payment-service/src/db.ts` | `max: 4` | Yes (`fare_rules`, `payments`, `rides`) | Yes (fare rule 60s cache) |
-| `notification-service` | `services/notification-service/src/db.ts` | `max: 4` | Yes (`notifications`) | Via EventBus |
-| `analytics-service` (Py) | `services/analytics-service/app/config.py` & `app/db.py` | `maxconn=4` | Yes (`v_daily_ride_kpis`, `v_driver_performance`, `v_active_fleet_summary`) | No |
+| `api-gateway` | `backend/api-gateway/src/config.ts` & `src/index.ts` | — | No | Yes (rate limits, JWT revocation) |
+| `auth-service` | `backend/auth-service/src/config.ts` & `src/db.ts` | `max: 4` | Yes (`users`, `refresh_tokens`) | Yes (`jti` revocation) |
+| `user-service` | `backend/user-service/src/db.ts` | `max: 4` | Yes (`users`, `customer_profiles`) | No |
+| `driver-service` | `backend/driver-service/src/db.ts` | `max: 4` | Yes (`drivers`, `vehicles`) | Yes (GEO sync) |
+| `ride-booking-service` | `backend/ride-booking-service/src/db.ts` | `max: 4` | Yes (`rides`, `ride_status_history`, `ratings`, `fare_rules`) | Via EventBus |
+| `matching-service` (Py) | `backend/matching-service/app/config.py` & `app/db.py` | `maxconn=4` | Yes (`drivers`, `vehicles`, `rides`, `ride_offers`) | Yes (`SET NX EX 15` lock, Pub/Sub) |
+| `location-service` | `backend/location-service/src/db.ts` | `max: 4` | Yes (`drivers`, `rides`) | Yes (`GEOADD`, `GEOSEARCH`) |
+| `fare-payment-service` | `backend/fare-payment-service/src/db.ts` | `max: 4` | Yes (`fare_rules`, `payments`, `rides`) | Yes (fare rule 60s cache) |
+| `notification-service` | `backend/notification-service/src/db.ts` | `max: 4` | Yes (`notifications`) | Via EventBus |
+| `analytics-service` (Py) | `backend/analytics-service/app/config.py` & `app/db.py` | `maxconn=4` | Yes (`v_daily_ride_kpis`, `v_driver_performance`, `v_active_fleet_summary`) | No |
 
 ---
 
@@ -83,7 +83,7 @@ You **do not** need to edit any TypeScript or Python code — only configuration
    DATABASE_URL=postgresql://rideflow:<YOUR_RDS_PASSWORD>@rideflow-dev-db.xxxxxxxxxx.ap-south-1.rds.amazonaws.com:5432/rideflow?sslmode=require
    ```
 2. **If using SSL-enforced RDS with Node.js `pg`:**
-   Update the `new Pool({ ... })` options in `services/<service>/src/db.ts` (for all 7 Postgres-connected Node services) to add:
+   Update the `new Pool({ ... })` options in `backend/<service>/src/db.ts` (for all 7 Postgres-connected Node services) to add:
    ```ts
    ssl: process.env.DATABASE_URL?.includes('rds.amazonaws.com')
      ? { rejectUnauthorized: false }
@@ -107,8 +107,8 @@ Follow this exact order (never edit `001_init_postgis.sql` in place once deploye
    ./scripts/migrate.sh
    ```
 3. **Update shared TypeScript types (if shared across services):** `shared/src/types/domain.ts` and `shared/src/types/events.ts`.
-4. **Write parameterized SQL in the owning service:** e.g., `services/fare-payment-service/src/routes.ts` (always `$1, $2` in Node `pg` or `%s` in Python `psycopg2` — never string interpolation!).
-5. **Update unit tests:** `services/<service>/src/__tests__/*.test.ts` and run `npm test`.
+4. **Write parameterized SQL in the owning service:** e.g., `backend/fare-payment-service/src/routes.ts` (always `$1, $2` in Node `pg` or `%s` in Python `psycopg2` — never string interpolation!).
+5. **Update unit tests:** `backend/<service>/src/__tests__/*.test.ts` and run `npm test`.
 
 ---
 
@@ -119,7 +119,7 @@ Follow this exact order (never edit `001_init_postgis.sql` in place once deploye
 Browser (Customer / Driver / Admin)
    │
    ├── REST API:   /api/*                    ──► Nginx (infrastructure/nginx/default.conf)
-   │                                              └──► api-gateway:8000 (services/api-gateway/src/index.ts)
+   │                                              └──► api-gateway:8000 (backend/api-gateway/src/index.ts)
    │                                                    └──► target microservice (8001–8009)
    │
    ├── WebSocket:  /socket.io/location/      ──► Nginx Upgrade ──► location-service:8006
@@ -134,8 +134,8 @@ Browser (Customer / Driver / Admin)
 | **Frontend Socket.IO Paths** | Same 3 `src/lib/api.ts` files | `connectLocationSocket()` (`path: '/socket.io/location/'`) & `connectNotificationSocket()` (`path: '/socket.io/notifications/'`) |
 | **Frontend Mount Subpaths (Production Build)** | `frontend/customer-app/vite.config.ts` (`base: '/'`)<br>`frontend/driver-app/vite.config.ts` (`base: '/driver/'`)<br>`frontend/admin-dashboard/vite.config.ts` (`base: '/admin/'`) | Controls asset paths in built `dist/` AND local `vite dev` proxy targets (`8000`, `8006`, `8008`) |
 | **Nginx Edge Routing** | `infrastructure/nginx/default.conf` | Routes `/`, `/driver/`, `/admin/`, `/api/`, `/socket.io/location/`, `/socket.io/notifications/` |
-| **API Gateway Proxy Map** | `services/api-gateway/src/config.ts`<br>`services/api-gateway/src/index.ts` | Maps `/api/<prefix>` → internal service URL (`AUTH_SERVICE_URL`..`ANALYTICS_SERVICE_URL`), JWT check, RBAC, Zod validation, rate limits |
-| **CORS Allowed Origins** | `.env` (`CORS_ORIGIN`)<br>`services/api-gateway/src/config.ts`<br>`services/location-service/src/index.ts`<br>`services/notification-service/src/index.ts` | Must include your exact public domain (`https://yourdomain.com`) so browser API & Socket.IO requests aren't blocked by CORS |
+| **API Gateway Proxy Map** | `backend/api-gateway/src/config.ts`<br>`backend/api-gateway/src/index.ts` | Maps `/api/<prefix>` → internal service URL (`AUTH_SERVICE_URL`..`ANALYTICS_SERVICE_URL`), JWT check, RBAC, Zod validation, rate limits |
+| **CORS Allowed Origins** | `.env` (`CORS_ORIGIN`)<br>`backend/api-gateway/src/config.ts`<br>`backend/location-service/src/index.ts`<br>`backend/notification-service/src/index.ts` | Must include your exact public domain (`https://yourdomain.com`) so browser API & Socket.IO requests aren't blocked by CORS |
 
 ---
 
@@ -167,8 +167,8 @@ Browser (Customer / Driver / Admin)
 ### Scenario D: Adding a Brand-New Feature End-to-End (DB → Backend → Gateway → Frontend)
 Example: Adding a **Promo Code** endpoint `POST /api/fares/apply-promo`:
 1. **Database:** Add `database/migrations/002_promo_codes.sql` and run `./scripts/migrate.sh`.
-2. **Backend Service:** Add `router.post('/apply-promo', ...)` inside `services/fare-payment-service/src/routes.ts` using Zod validation + parameterized SQL.
-3. **API Gateway:** Already forwards everything under `/api/fares/*` via `app.use('/api/fares', authMiddleware, createServiceProxy(config.services.farePayment, '/fares'))` in `services/api-gateway/src/index.ts` — no gateway edit needed unless adding a brand-new microservice!
+2. **Backend Service:** Add `router.post('/apply-promo', ...)` inside `backend/fare-payment-service/src/routes.ts` using Zod validation + parameterized SQL.
+3. **API Gateway:** Already forwards everything under `/api/fares/*` via `app.use('/api/fares', authMiddleware, createServiceProxy(config.services.farePayment, '/fares'))` in `backend/api-gateway/src/index.ts` — no gateway edit needed unless adding a brand-new microservice!
 4. **Frontend UI:** Call `apiRequest('/fares/apply-promo', { method: 'POST', body: JSON.stringify({ code }) }, token)` inside `frontend/customer-app/src/App.tsx`.
 5. **Rebuild & Verify:**
    ```bash

@@ -4,12 +4,12 @@ WORKDIR /app
 
 COPY package.json tsconfig.base.json ./
 COPY shared/package.json shared/tsconfig.json ./shared/
-COPY services/user-service/package.json services/user-service/tsconfig.json ./services/user-service/
+COPY backend/user-service/package.json backend/user-service/tsconfig.json ./backend/user-service/
 
 RUN --mount=type=cache,target=/root/.npm npm install --no-audit --no-fund --workspace=@rideflow/shared --workspace=@rideflow/user-service --include-workspace-root=false
 
 COPY shared/src ./shared/src
-COPY services/user-service/src ./services/user-service/src
+COPY backend/user-service/src ./backend/user-service/src
 
 RUN npm run build --workspace=@rideflow/shared && \
     npm run build --workspace=@rideflow/user-service && \
@@ -25,10 +25,10 @@ ENV PORT=8002
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
-COPY --from=builder /app/services/user-service/package.json ./services/user-service/package.json
-COPY --from=builder /app/services/user-service/dist ./services/user-service/dist
+COPY --from=builder /app/backend/user-service/package.json ./backend/user-service/package.json
+COPY --from=builder /app/backend/user-service/dist ./backend/user-service/dist
 
 USER node
 EXPOSE 8002
 
-CMD ["node", "services/user-service/dist/index.js"]
+CMD ["node", "backend/user-service/dist/index.js"]

@@ -4,12 +4,12 @@ WORKDIR /app
 
 COPY package.json tsconfig.base.json ./
 COPY shared/package.json shared/tsconfig.json ./shared/
-COPY services/driver-service/package.json services/driver-service/tsconfig.json ./services/driver-service/
+COPY backend/driver-service/package.json backend/driver-service/tsconfig.json ./backend/driver-service/
 
 RUN --mount=type=cache,target=/root/.npm npm install --no-audit --no-fund --workspace=@rideflow/shared --workspace=@rideflow/driver-service --include-workspace-root=false
 
 COPY shared/src ./shared/src
-COPY services/driver-service/src ./services/driver-service/src
+COPY backend/driver-service/src ./backend/driver-service/src
 
 RUN npm run build --workspace=@rideflow/shared && \
     npm run build --workspace=@rideflow/driver-service && \
@@ -25,10 +25,10 @@ ENV PORT=8003
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
-COPY --from=builder /app/services/driver-service/package.json ./services/driver-service/package.json
-COPY --from=builder /app/services/driver-service/dist ./services/driver-service/dist
+COPY --from=builder /app/backend/driver-service/package.json ./backend/driver-service/package.json
+COPY --from=builder /app/backend/driver-service/dist ./backend/driver-service/dist
 
 USER node
 EXPOSE 8003
 
-CMD ["node", "services/driver-service/dist/index.js"]
+CMD ["node", "backend/driver-service/dist/index.js"]

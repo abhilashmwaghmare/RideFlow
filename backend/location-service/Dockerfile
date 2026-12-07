@@ -4,12 +4,12 @@ WORKDIR /app
 
 COPY package.json tsconfig.base.json ./
 COPY shared/package.json shared/tsconfig.json ./shared/
-COPY services/location-service/package.json services/location-service/tsconfig.json ./services/location-service/
+COPY backend/location-service/package.json backend/location-service/tsconfig.json ./backend/location-service/
 
 RUN --mount=type=cache,target=/root/.npm npm install --no-audit --no-fund --workspace=@rideflow/shared --workspace=@rideflow/location-service --include-workspace-root=false
 
 COPY shared/src ./shared/src
-COPY services/location-service/src ./services/location-service/src
+COPY backend/location-service/src ./backend/location-service/src
 
 RUN npm run build --workspace=@rideflow/shared && \
     npm run build --workspace=@rideflow/location-service && \
@@ -25,10 +25,10 @@ ENV PORT=8006
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
-COPY --from=builder /app/services/location-service/package.json ./services/location-service/package.json
-COPY --from=builder /app/services/location-service/dist ./services/location-service/dist
+COPY --from=builder /app/backend/location-service/package.json ./backend/location-service/package.json
+COPY --from=builder /app/backend/location-service/dist ./backend/location-service/dist
 
 USER node
 EXPOSE 8006
 
-CMD ["node", "services/location-service/dist/index.js"]
+CMD ["node", "backend/location-service/dist/index.js"]

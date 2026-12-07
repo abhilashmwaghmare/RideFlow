@@ -68,7 +68,7 @@ flowchart TD
 Running 10 microservices, 3 React apps, PostgreSQL/PostGIS, Redis, and Nginx on a single `t3.micro` / `t2.micro` (`1024 MiB RAM`) requires disciplined engineering at every layer:
 
 1. **Zero Vite Dev Servers in Production:** `infrastructure/nginx/Dockerfile` builds all 3 React apps once in a `node:20-alpine` stage and serves static `dist/` bundles from `nginx:1.27-alpine` (`32m`).
-2. **Compiled JS + Strict V8 Heap Cap:** Every Node 20 service builds with `tsc`, prunes devDependencies, runs `node services/<name>/dist/index.js` (never `ts-node`), and sets `NODE_OPTIONS="--max-old-space-size=48"`.
+2. **Compiled JS + Strict V8 Heap Cap:** Every Node 20 service builds with `tsc`, prunes devDependencies, runs `node backend/<name>/dist/index.js` (never `ts-node`), and sets `NODE_OPTIONS="--max-old-space-size=48"`.
 3. **Single-Worker FastAPI:** Both Python services (`matching-service`, `analytics-service`) run `uvicorn --workers 1 --limit-concurrency 64` inside `72m` caps.
 4. **PostgreSQL Pool & Buffer Discipline:** PostgreSQL runs with `shared_buffers=64MB`, `work_mem=4MB`, `max_connections=40`, and every service caps its connection pool at `max=4`.
 5. **Dual-Mode Event Bus (`EVENT_BUS=redis|kafka`):** In `light` mode, Redis (`64m` container, `48mb allkeys-lru`) serves simultaneously as cache, GEO index, distributed lock store, and Pub/Sub event bus — avoiding 256m+ JVM overhead while keeping identical event contracts (`@rideflow/shared`).

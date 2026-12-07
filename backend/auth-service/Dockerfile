@@ -5,12 +5,12 @@ WORKDIR /app
 
 COPY package.json tsconfig.base.json ./
 COPY shared/package.json shared/tsconfig.json ./shared/
-COPY services/auth-service/package.json services/auth-service/tsconfig.json ./services/auth-service/
+COPY backend/auth-service/package.json backend/auth-service/tsconfig.json ./backend/auth-service/
 
 RUN --mount=type=cache,target=/root/.npm npm install --no-audit --no-fund --workspace=@rideflow/shared --workspace=@rideflow/auth-service --include-workspace-root=false
 
 COPY shared/src ./shared/src
-COPY services/auth-service/src ./services/auth-service/src
+COPY backend/auth-service/src ./backend/auth-service/src
 
 RUN npm run build --workspace=@rideflow/shared && \
     npm run build --workspace=@rideflow/auth-service && \
@@ -27,10 +27,10 @@ ENV PORT=8001
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
-COPY --from=builder /app/services/auth-service/package.json ./services/auth-service/package.json
-COPY --from=builder /app/services/auth-service/dist ./services/auth-service/dist
+COPY --from=builder /app/backend/auth-service/package.json ./backend/auth-service/package.json
+COPY --from=builder /app/backend/auth-service/dist ./backend/auth-service/dist
 
 USER node
 EXPOSE 8001
 
-CMD ["node", "services/auth-service/dist/index.js"]
+CMD ["node", "backend/auth-service/dist/index.js"]

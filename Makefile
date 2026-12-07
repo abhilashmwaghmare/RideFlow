@@ -46,8 +46,8 @@ logs:
 
 test:
 	npm test
-	PYTHONPATH=services/matching-service python3 -m unittest discover -s services/matching-service/tests -v
-	PYTHONPATH=services/analytics-service python3 -m unittest discover -s services/analytics-service/tests -v
+	PYTHONPATH=backend/matching-service python3 -m unittest discover -s backend/matching-service/tests -v
+	PYTHONPATH=backend/analytics-service python3 -m unittest discover -s backend/analytics-service/tests -v
 
 typecheck:
 	npm run typecheck

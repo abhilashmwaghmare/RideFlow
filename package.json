@@ -9,7 +9,7 @@
   },
   "workspaces": [
     "shared",
-    "services/*",
+    "backend/*",
     "frontend/*"
   ],
   "scripts": {

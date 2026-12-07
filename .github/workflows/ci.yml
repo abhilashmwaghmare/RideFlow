@@ -51,9 +51,9 @@ jobs:
 
       - name: Verify matching-service & analytics-service syntax and unit tests
         run: |
-          python -m py_compile services/matching-service/app/*.py services/analytics-service/app/*.py
-          PYTHONPATH=services/matching-service python -m unittest discover -s services/matching-service/tests -v
-          PYTHONPATH=services/analytics-service python -m unittest discover -s services/analytics-service/tests -v
+          python -m py_compile backend/matching-service/app/*.py backend/analytics-service/app/*.py
+          PYTHONPATH=backend/matching-service python -m unittest discover -s backend/matching-service/tests -v
+          PYTHONPATH=backend/analytics-service python -m unittest discover -s backend/analytics-service/tests -v
 
   docker-compose-and-security:
     name: Docker Compose Validation, Image Build & Trivy Security Scan
@@ -98,16 +98,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: api-gateway, context: ".", dockerfile: services/api-gateway/Dockerfile }
-          - { name: auth-service, context: ".", dockerfile: services/auth-service/Dockerfile }
-          - { name: user-service, context: ".", dockerfile: services/user-service/Dockerfile }
-          - { name: driver-service, context: ".", dockerfile: services/driver-service/Dockerfile }
-          - { name: ride-booking-service, context: ".", dockerfile: services/ride-booking-service/Dockerfile }
-          - { name: matching-service, context: services/matching-service, dockerfile: services/matching-service/Dockerfile }
-          - { name: location-service, context: ".", dockerfile: services/location-service/Dockerfile }
-          - { name: fare-payment-service, context: ".", dockerfile: services/fare-payment-service/Dockerfile }
-          - { name: notification-service, context: ".", dockerfile: services/notification-service/Dockerfile }
-          - { name: analytics-service, context: services/analytics-service, dockerfile: services/analytics-service/Dockerfile }
+          - { name: api-gateway, context: ".", dockerfile: backend/api-gateway/Dockerfile }
+          - { name: auth-service, context: ".", dockerfile: backend/auth-service/Dockerfile }
+          - { name: user-service, context: ".", dockerfile: backend/user-service/Dockerfile }
+          - { name: driver-service, context: ".", dockerfile: backend/driver-service/Dockerfile }
+          - { name: ride-booking-service, context: ".", dockerfile: backend/ride-booking-service/Dockerfile }
+          - { name: matching-service, context: backend/matching-service, dockerfile: backend/matching-service/Dockerfile }
+          - { name: location-service, context: ".", dockerfile: backend/location-service/Dockerfile }
+          - { name: fare-payment-service, context: ".", dockerfile: backend/fare-payment-service/Dockerfile }
+          - { name: notification-service, context: ".", dockerfile: backend/notification-service/Dockerfile }
+          - { name: analytics-service, context: backend/analytics-service, dockerfile: backend/analytics-service/Dockerfile }
           - { name: nginx, context: ".", dockerfile: infrastructure/nginx/Dockerfile }
     steps:
       - name: Checkout repository

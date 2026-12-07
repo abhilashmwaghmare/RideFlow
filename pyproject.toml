@@ -1,7 +1,7 @@
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["services/matching-service", "services/analytics-service"]
+src = ["backend/matching-service", "backend/analytics-service"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]

@@ -50,7 +50,7 @@ rideflow/
 │   ├── customer-app/                # React 18 + Vite + TS + Tailwind + shadcn/ui + Leaflet + Socket.IO
 │   ├── driver-app/                  # React 18 + Vite + TS + Tailwind + shadcn/ui + Leaflet + Socket.IO
 │   └── admin-dashboard/             # React 18 + Vite + TS + Tailwind + Recharts + Leaflet + Simulator Controls
-├── services/
+├── backend/
 │   ├── api-gateway/
 │   ├── auth-service/
 │   ├── user-service/

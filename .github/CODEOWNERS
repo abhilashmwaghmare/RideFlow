@@ -11,7 +11,7 @@
 
 # Backend microservices & shared contracts
 /shared/ @abhilashmwaghmare
-/services/ @abhilashmwaghmare
+/backend/ @abhilashmwaghmare
 /database/ @abhilashmwaghmare
 
 # DevOps, SRE, CI/CD & Cloud Infrastructure

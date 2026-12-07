@@ -4,12 +4,12 @@ WORKDIR /app
 
 COPY package.json tsconfig.base.json ./
 COPY shared/package.json shared/tsconfig.json ./shared/
-COPY services/notification-service/package.json services/notification-service/tsconfig.json ./services/notification-service/
+COPY backend/notification-service/package.json backend/notification-service/tsconfig.json ./backend/notification-service/
 
 RUN --mount=type=cache,target=/root/.npm npm install --no-audit --no-fund --workspace=@rideflow/shared --workspace=@rideflow/notification-service --include-workspace-root=false
 
 COPY shared/src ./shared/src
-COPY services/notification-service/src ./services/notification-service/src
+COPY backend/notification-service/src ./backend/notification-service/src
 
 RUN npm run build --workspace=@rideflow/shared && \
     npm run build --workspace=@rideflow/notification-service && \
@@ -25,10 +25,10 @@ ENV PORT=8008
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/shared/package.json ./shared/package.json
 COPY --from=builder /app/shared/dist ./shared/dist
-COPY --from=builder /app/services/notification-service/package.json ./services/notification-service/package.json
-COPY --from=builder /app/services/notification-service/dist ./services/notification-service/dist
+COPY --from=builder /app/backend/notification-service/package.json ./backend/notification-service/package.json
+COPY --from=builder /app/backend/notification-service/dist ./backend/notification-service/dist
 
 USER node
 EXPOSE 8008
 
-CMD ["node", "services/notification-service/dist/index.js"]
+CMD ["node", "backend/notification-service/dist/index.js"]

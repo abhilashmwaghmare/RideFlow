@@ -3,7 +3,7 @@
 
 ## Affected Areas
 - [ ] Frontend (`customer-app`, `driver-app`, `admin-dashboard`)
-- [ ] Backend Microservices (`services/*`)
+- [ ] Backend Microservices (`backend/*`)
 - [ ] Shared Contracts (`shared/`)
 - [ ] Database Schema / Migrations (`database/`)
 - [ ] Infrastructure / CI-CD / Monitoring (`infrastructure/`, `monitoring/`, `.github/`)

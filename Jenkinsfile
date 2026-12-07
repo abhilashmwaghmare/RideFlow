@@ -76,9 +76,9 @@ pipeline {
             steps {
                 sh '''
                     set -euo pipefail
-                    python3 -m compileall -q services/matching-service/app services/analytics-service/app
-                    PYTHONPATH=services/matching-service python3 -m unittest discover -s services/matching-service/tests -v
-                    PYTHONPATH=services/analytics-service python3 -m unittest discover -s services/analytics-service/tests -v
+                    python3 -m compileall -q backend/matching-service/app backend/analytics-service/app
+                    PYTHONPATH=backend/matching-service python3 -m unittest discover -s backend/matching-service/tests -v
+                    PYTHONPATH=backend/analytics-service python3 -m unittest discover -s backend/analytics-service/tests -v
                 '''
             }
         }

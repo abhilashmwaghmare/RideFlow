@@ -6,8 +6,8 @@ export default [
       '**/build/**',
       '**/node_modules/**',
       '**/coverage/**',
-      'services/matching-service/**',
-      'services/analytics-service/**',
+      'backend/matching-service/**',
+      'backend/analytics-service/**',
     ],
   },
   {

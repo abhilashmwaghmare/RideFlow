@@ -141,7 +141,7 @@ services:
   api-gateway:
     build:
       context: .
-      dockerfile: services/api-gateway/Dockerfile
+      dockerfile: backend/api-gateway/Dockerfile
     container_name: rideflow-api-gateway
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -178,7 +178,7 @@ services:
   auth-service:
     build:
       context: .
-      dockerfile: services/auth-service/Dockerfile
+      dockerfile: backend/auth-service/Dockerfile
     container_name: rideflow-auth-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -207,7 +207,7 @@ services:
   user-service:
     build:
       context: .
-      dockerfile: services/user-service/Dockerfile
+      dockerfile: backend/user-service/Dockerfile
     container_name: rideflow-user-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -233,7 +233,7 @@ services:
   driver-service:
     build:
       context: .
-      dockerfile: services/driver-service/Dockerfile
+      dockerfile: backend/driver-service/Dockerfile
     container_name: rideflow-driver-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -261,7 +261,7 @@ services:
   ride-booking-service:
     build:
       context: .
-      dockerfile: services/ride-booking-service/Dockerfile
+      dockerfile: backend/ride-booking-service/Dockerfile
     container_name: rideflow-ride-booking-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -291,7 +291,7 @@ services:
 
   matching-service:
     build:
-      context: ./services/matching-service
+      context: ./backend/matching-service
       dockerfile: Dockerfile
     container_name: rideflow-matching-service
     profiles: ["light", "full"]
@@ -323,7 +323,7 @@ services:
   location-service:
     build:
       context: .
-      dockerfile: services/location-service/Dockerfile
+      dockerfile: backend/location-service/Dockerfile
     container_name: rideflow-location-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -353,7 +353,7 @@ services:
   fare-payment-service:
     build:
       context: .
-      dockerfile: services/fare-payment-service/Dockerfile
+      dockerfile: backend/fare-payment-service/Dockerfile
     container_name: rideflow-fare-payment-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -382,7 +382,7 @@ services:
   notification-service:
     build:
       context: .
-      dockerfile: services/notification-service/Dockerfile
+      dockerfile: backend/notification-service/Dockerfile
     container_name: rideflow-notification-service
     profiles: ["light", "full"]
     restart: unless-stopped
@@ -409,7 +409,7 @@ services:
 
   analytics-service:
     build:
-      context: ./services/analytics-service
+      context: ./backend/analytics-service
       dockerfile: Dockerfile
     container_name: rideflow-analytics-service
     profiles: ["light", "full"]

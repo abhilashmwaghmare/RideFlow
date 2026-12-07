@@ -49,8 +49,8 @@ npm install
 npm test
 
 # Python 3.11 services
-PYTHONPATH=services/matching-service python -m unittest discover -s services/matching-service/tests -v
-PYTHONPATH=services/analytics-service python -m unittest discover -s services/analytics-service/tests -v
+PYTHONPATH=backend/matching-service python -m unittest discover -s backend/matching-service/tests -v
+PYTHONPATH=backend/analytics-service python -m unittest discover -s backend/analytics-service/tests -v
 ```
 
 ## 4. Clean Shutdown
