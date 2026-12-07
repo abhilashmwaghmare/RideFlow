@@ -67,10 +67,10 @@ services:
       - ./database/migrations/001_init_postgis.sql:/docker-entrypoint-initdb.d/01_init_postgis.sql:ro
       - ./database/seeds/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rideflow} -d ${POSTGRES_DB:-rideflow}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-rideflow} -d ${POSTGRES_DB:-rideflow}"]
       interval: 5s
       timeout: 3s
-      retries: 12
+      retries: 15
     logging: *default-logging
     networks:
       - rideflow-net
