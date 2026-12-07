@@ -8,6 +8,16 @@ Jenkinsfile
 !.env.example
 README.md
 AGENTS.md
+CONTRIBUTING.md
+SECURITY.md
+CHANGELOG.md
+LICENSE
+Makefile
+.editorconfig
+.prettierrc.json
+.prettierignore
+eslint.config.mjs
+pyproject.toml
 docs/
 monitoring/
 scripts/

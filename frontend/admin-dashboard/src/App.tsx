@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  Award,
   BarChart3,
   Car,
   CheckCircle2,
   DollarSign,
+  Flame,
   LogOut,
   Play,
   RefreshCw,
@@ -25,7 +27,7 @@ import {
 } from 'recharts';
 import { apiRequest, connectLocationSocket, connectNotificationSocket } from './lib/api';
 import { Badge, Button, Card, Input } from './components/ui';
-import { FleetMap, type FleetDriverMarker } from './components/FleetMap';
+import { FleetMap, type FleetDriverMarker, type HeatmapPoint } from './components/FleetMap';
 
 interface OverviewResponse {
   rides: {
@@ -94,6 +96,15 @@ interface SimulatorStatus {
   tickCount: number;
 }
 
+interface DriverLeaderboardRow {
+  driverId: string;
+  fullName: string;
+  averageRating: number;
+  totalCompletedRides: number;
+  totalEarnings: number;
+  isOnline: boolean;
+}
+
 export default function App() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('rf_admin_token'));
   const [email, setEmail] = useState('admin@rideflow.dev');
@@ -109,6 +120,9 @@ export default function App() {
   });
   const [fleetMarkers, setFleetMarkers] = useState<FleetDriverMarker[]>([]);
   const [drivers, setDrivers] = useState<DriverDirectoryRow[]>([]);
+  const [leaderboard, setLeaderboard] = useState<DriverLeaderboardRow[]>([]);
+  const [heatmapPoints, setHeatmapPoints] = useState<HeatmapPoint[]>([]);
+  const [showHeatmap, setShowHeatmap] = useState(true);
   const [fareRules, setFareRules] = useState<FareRule[]>([]);
   const [simStatus, setSimStatus] = useState<SimulatorStatus>({
     running: false,
@@ -119,7 +133,7 @@ export default function App() {
 
   const refreshDashboard = async (authToken: string) => {
     try {
-      const [ov, daily, br, locDrv, drvList, rulesRes, simRes] = await Promise.all([
+      const [ov, daily, br, locDrv, drvList, rulesRes, simRes, lbRes, hmRes] = await Promise.all([
         apiRequest<OverviewResponse>('/analytics/overview', {}, authToken),
         apiRequest<{ series: DailyPoint[] }>('/analytics/daily?days=14', {}, authToken),
         apiRequest<BreakdownResponse>('/analytics/ride-status-breakdown', {}, authToken),
@@ -127,6 +141,8 @@ export default function App() {
         apiRequest<{ drivers: DriverDirectoryRow[] }>('/drivers', {}, authToken),
         apiRequest<{ rules: FareRule[] }>('/fares/rules', {}, authToken),
         apiRequest<SimulatorStatus>('/locations/simulator/status', {}, authToken),
+        apiRequest<{ drivers: DriverLeaderboardRow[] }>('/analytics/drivers?limit=10', {}, authToken),
+        apiRequest<{ points: HeatmapPoint[] }>('/analytics/pickup-heatmap?limit=100', {}, authToken),
       ]);
       setOverview(ov);
       setDailySeries(daily.series);
@@ -135,6 +151,8 @@ export default function App() {
       setDrivers(drvList.drivers);
       setFareRules(rulesRes.rules);
       setSimStatus(simRes);
+      setLeaderboard(lbRes.drivers);
+      setHeatmapPoints(hmRes.points);
     } catch (err) {
       setBanner(err instanceof Error ? err.message : 'Failed refreshing admin metrics');
     }
@@ -191,7 +209,11 @@ export default function App() {
     setAuthError(null);
     setLoading(true);
     try {
-      const res = await apiRequest<{ accessToken: string; user: { role: string } }>('/auth/login', {
+      const res = await apiRequest<{
+        accessToken: string;
+        refreshToken?: string;
+        user: { role: string };
+      }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
@@ -199,6 +221,7 @@ export default function App() {
         throw new Error('Admin privileges required.');
       }
       localStorage.setItem('rf_admin_token', res.accessToken);
+      if (res.refreshToken) localStorage.setItem('rf_admin_refresh', res.refreshToken);
       setToken(res.accessToken);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Login failed');
@@ -209,6 +232,7 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('rf_admin_token');
+    localStorage.removeItem('rf_admin_refresh');
     setToken(null);
   };
 
@@ -405,7 +429,13 @@ export default function App() {
                 Real PostgreSQL/PostGIS &amp; Redis GEO coordinates streaming over Socket.IO
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant={showHeatmap ? 'primary' : 'secondary'}
+                onClick={() => setShowHeatmap((v) => !v)}
+              >
+                <Flame className="h-4 w-4" /> Pickup Heatmap ({heatmapPoints.length})
+              </Button>
               <Badge tone={simStatus.running ? 'emerald' : 'slate'}>
                 Simulator: {simStatus.running ? `RUNNING (tick #${simStatus.tickCount})` : 'STOPPED'}
               </Badge>
@@ -420,7 +450,11 @@ export default function App() {
               )}
             </div>
           </div>
-          <FleetMap drivers={fleetMarkers} />
+          <FleetMap
+            drivers={fleetMarkers}
+            heatmapPoints={heatmapPoints}
+            showHeatmap={showHeatmap}
+          />
         </Card>
 
         {/* Recharts Analytics */}
@@ -592,6 +626,43 @@ export default function App() {
             </div>
           </Card>
         </div>
+
+        {/* Top Driver Performance Leaderboard (analytics-service v_driver_performance) */}
+        <Card className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <Award className="h-4 w-4 text-emerald-400" /> Driver Performance Leaderboard (PostgreSQL KPI View)
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th className="py-2">Driver</th>
+                  <th className="py-2">Status</th>
+                  <th className="py-2 text-right">Completed Rides</th>
+                  <th className="py-2 text-right">Avg Rating</th>
+                  <th className="py-2 text-right">Simulated Earnings</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {leaderboard.map((row) => (
+                  <tr key={row.driverId}>
+                    <td className="py-2 font-medium text-white">{row.fullName}</td>
+                    <td className="py-2">
+                      <Badge tone={row.isOnline ? 'emerald' : 'slate'}>
+                        {row.isOnline ? 'Online' : 'Offline'}
+                      </Badge>
+                    </td>
+                    <td className="py-2 text-right text-slate-200">{row.totalCompletedRides}</td>
+                    <td className="py-2 text-right text-amber-300">{row.averageRating.toFixed(2)}</td>
+                    <td className="py-2 text-right font-semibold text-emerald-400">
+                      ${row.totalEarnings.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       </main>
     </div>
   );

@@ -1,19 +1,53 @@
 import { io, type Socket } from 'socket.io-client';
 
 const API_BASE = '/api';
+const TOKEN_KEY = 'rf_drv_token';
+const REFRESH_KEY = 'rf_drv_refresh';
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken) return null;
+  try {
+    const res = await fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { accessToken?: string; refreshToken?: string };
+    if (data.accessToken) {
+      localStorage.setItem(TOKEN_KEY, data.accessToken);
+      if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
+      return data.accessToken;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
-  token?: string | null
+  token?: string | null,
+  _retried = false
 ): Promise<T> {
+  const activeToken = token ?? localStorage.getItem(TOKEN_KEY);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options.headers as Record<string, string>) || {}),
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (activeToken) headers.Authorization = `Bearer ${activeToken}`;
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (res.status === 401 && !_retried && !path.startsWith('/auth/')) {
+    const refreshed = await tryRefreshAccessToken();
+    if (refreshed) {
+      return apiRequest<T>(path, options, refreshed, true);
+    }
+  }
+
   const text = await res.text();
   let data: unknown = null;
   try {

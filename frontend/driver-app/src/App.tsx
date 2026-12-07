@@ -173,7 +173,11 @@ export default function App() {
     setAuthError(null);
     setLoading(true);
     try {
-      const res = await apiRequest<{ accessToken: string; user: { role: string } }>('/auth/login', {
+      const res = await apiRequest<{
+        accessToken: string;
+        refreshToken?: string;
+        user: { role: string };
+      }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
@@ -181,6 +185,7 @@ export default function App() {
         throw new Error('This portal is for driver accounts only.');
       }
       localStorage.setItem('rf_drv_token', res.accessToken);
+      if (res.refreshToken) localStorage.setItem('rf_drv_refresh', res.refreshToken);
       setToken(res.accessToken);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Login failed');
@@ -191,6 +196,7 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('rf_drv_token');
+    localStorage.removeItem('rf_drv_refresh');
     setToken(null);
     setDriver(null);
   };

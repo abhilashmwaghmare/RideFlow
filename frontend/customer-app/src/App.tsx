@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, Car, LogOut, MapPin, Navigation, Receipt, Star, XCircle } from 'lucide-react';
+import { Bell, Car, CheckCheck, LogOut, MapPin, Navigation, Receipt, Star, User, XCircle } from 'lucide-react';
 import {
   apiRequest,
   connectLocationSocket,
@@ -110,9 +110,17 @@ export default function App() {
   const [activeDriverPos, setActiveDriverPos] = useState<LatLngPoint | null>(null);
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [ratingScore, setRatingScore] = useState(5);
   const [ratingSubmittedFor, setRatingSubmittedFor] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+
+  // Customer profile (user-service:8002)
+  const [showProfile, setShowProfile] = useState(false);
+  const [profilePaymentMethod, setProfilePaymentMethod] = useState<'SIMULATED_WALLET' | 'SIMULATED_CARD' | 'CASH'>('SIMULATED_WALLET');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+  const [homeAddress, setHomeAddress] = useState('');
 
   const activeRide = useMemo(
     () =>
@@ -129,18 +137,39 @@ export default function App() {
 
   const refreshData = async (authToken: string) => {
     try {
-      const [ridesRes, nearbyRes, notifRes] = await Promise.all([
+      const [ridesRes, nearbyRes, notifRes, profileRes] = await Promise.all([
         apiRequest<{ rides: RideRecord[] }>('/rides', {}, authToken),
         apiRequest<{ drivers: NearbyDriverPin[] }>(
           `/locations/nearby?lat=${pickup.lat}&lng=${pickup.lng}&radiusKm=8`,
           {},
           authToken
         ),
-        apiRequest<{ notifications: NotificationItem[] }>('/notifications?limit=10', {}, authToken),
+        apiRequest<{ unreadCount: number; notifications: NotificationItem[] }>(
+          '/notifications?limit=10',
+          {},
+          authToken
+        ),
+        apiRequest<{
+          user: {
+            profile: {
+              defaultPaymentMethod: 'SIMULATED_WALLET' | 'SIMULATED_CARD' | 'CASH';
+              emergencyContactName: string | null;
+              emergencyContactPhone: string | null;
+              homeAddress: string | null;
+            };
+          };
+        }>('/users/me', {}, authToken).catch(() => null),
       ]);
       setRides(ridesRes.rides);
       setNearbyDrivers(nearbyRes.drivers);
       setNotifications(notifRes.notifications);
+      setUnreadCount(notifRes.unreadCount ?? 0);
+      if (profileRes?.user?.profile) {
+        setProfilePaymentMethod(profileRes.user.profile.defaultPaymentMethod);
+        setEmergencyContactName(profileRes.user.profile.emergencyContactName ?? '');
+        setEmergencyContactPhone(profileRes.user.profile.emergencyContactPhone ?? '');
+        setHomeAddress(profileRes.user.profile.homeAddress ?? '');
+      }
     } catch (err) {
       setBanner(err instanceof Error ? err.message : 'Failed loading data');
     }
@@ -230,11 +259,15 @@ export default function App() {
           ? { email, password }
           : { email, password, fullName, phone, role: 'customer' };
 
-      const res = await apiRequest<{ user: AuthUser; accessToken: string }>(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
+      const res = await apiRequest<{ user: AuthUser; accessToken: string; refreshToken?: string }>(
+        endpoint,
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+        }
+      );
       localStorage.setItem('rf_cust_token', res.accessToken);
+      if (res.refreshToken) localStorage.setItem('rf_cust_refresh', res.refreshToken);
       localStorage.setItem('rf_cust_user', JSON.stringify(res.user));
       setToken(res.accessToken);
       setUser(res.user);
@@ -246,15 +279,54 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    const refreshToken = localStorage.getItem('rf_cust_refresh');
     if (token) {
-      await apiRequest('/auth/logout', { method: 'POST', body: JSON.stringify({}) }, token).catch(
-        () => {}
-      );
+      await apiRequest(
+        '/auth/logout',
+        { method: 'POST', body: JSON.stringify(refreshToken ? { refreshToken } : {}) },
+        token
+      ).catch(() => {});
     }
     localStorage.removeItem('rf_cust_token');
+    localStorage.removeItem('rf_cust_refresh');
     localStorage.removeItem('rf_cust_user');
     setToken(null);
     setUser(null);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    try {
+      await apiRequest(
+        '/users/me',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            defaultPaymentMethod: profilePaymentMethod,
+            emergencyContactName: emergencyContactName || null,
+            emergencyContactPhone: emergencyContactPhone || null,
+            homeAddress: homeAddress || null,
+          }),
+        },
+        token
+      );
+      setBanner('Customer profile saved to PostgreSQL (user-service).');
+      setShowProfile(false);
+    } catch (err) {
+      setBanner(err instanceof Error ? err.message : 'Failed saving profile');
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (!token) return;
+    try {
+      await apiRequest('/notifications/read-all', { method: 'PATCH' }, token);
+      setUnreadCount(0);
+      setBanner('All notifications marked as read.');
+    } catch {
+      // Ignore transient errors
+    }
   };
 
   const handleRequestRide = async () => {
@@ -402,6 +474,13 @@ export default function App() {
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-slate-300 sm:inline">{user.fullName}</span>
+            <Button
+              variant="secondary"
+              className="px-2.5 py-1 text-xs"
+              onClick={() => setShowProfile((v) => !v)}
+            >
+              <User className="h-3.5 w-3.5" /> Profile
+            </Button>
             <a href="/driver/" className="text-xs text-slate-400 hover:text-white">
               Driver Portal
             </a>
@@ -423,6 +502,54 @@ export default function App() {
               Dismiss
             </button>
           </div>
+        )}
+
+        {showProfile && (
+          <Card className="space-y-3 border-emerald-500/30">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Customer Profile (user-service)</h2>
+              <button
+                type="button"
+                onClick={() => setShowProfile(false)}
+                className="text-xs text-slate-400 hover:text-white"
+              >
+                Close
+              </button>
+            </div>
+            <form onSubmit={handleSaveProfile} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <select
+                value={profilePaymentMethod}
+                onChange={(e) =>
+                  setProfilePaymentMethod(
+                    e.target.value as 'SIMULATED_WALLET' | 'SIMULATED_CARD' | 'CASH'
+                  )
+                }
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+              >
+                <option value="SIMULATED_WALLET">Simulated Wallet</option>
+                <option value="SIMULATED_CARD">Simulated Card</option>
+                <option value="CASH">Cash</option>
+              </select>
+              <Input
+                placeholder="Emergency Contact Name"
+                value={emergencyContactName}
+                onChange={(e) => setEmergencyContactName(e.target.value)}
+              />
+              <Input
+                placeholder="Emergency Contact Phone"
+                value={emergencyContactPhone}
+                onChange={(e) => setEmergencyContactPhone(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Home Address"
+                  value={homeAddress}
+                  onChange={(e) => setHomeAddress(e.target.value)}
+                />
+                <Button type="submit">Save</Button>
+              </div>
+            </form>
+          </Card>
         )}
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -616,9 +743,21 @@ export default function App() {
 
             {/* Live Push Notifications */}
             <Card className="space-y-2">
-              <h3 className="flex items-center gap-2 text-sm font-semibold">
-                <Bell className="h-4 w-4 text-sky-400" /> Live Notifications
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <Bell className="h-4 w-4 text-sky-400" /> Live Notifications
+                  {unreadCount > 0 && <Badge tone="sky">{unreadCount} unread</Badge>}
+                </h3>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllRead}
+                    className="inline-flex items-center gap-1 text-xs text-emerald-400 hover:underline"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" /> Mark all read
+                  </button>
+                )}
+              </div>
               {notifications.length === 0 ? (
                 <p className="text-xs text-slate-500">No notifications yet.</p>
               ) : (

@@ -1,0 +1,8 @@
+dist/
+build/
+coverage/
+node_modules/
+__pycache__/
+*.lock
+package-lock.json
+monitoring/grafana/dashboards/*.json

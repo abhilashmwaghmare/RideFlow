@@ -14,7 +14,23 @@ export interface FleetDriverMarker {
   isSimulatedLocation: boolean;
 }
 
-export function FleetMap({ drivers }: { drivers: FleetDriverMarker[] }) {
+export interface HeatmapPoint {
+  rideId: string;
+  lat: number;
+  lng: number;
+  status: string;
+  vehicleClass: string;
+}
+
+export function FleetMap({
+  drivers,
+  heatmapPoints = [],
+  showHeatmap = false,
+}: {
+  drivers: FleetDriverMarker[];
+  heatmapPoints?: HeatmapPoint[];
+  showHeatmap?: boolean;
+}) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const groupRef = useRef<L.LayerGroup | null>(null);
@@ -42,6 +58,20 @@ export function FleetMap({ drivers }: { drivers: FleetDriverMarker[] }) {
     if (!group) return;
     group.clearLayers();
 
+    if (showHeatmap) {
+      for (const pt of heatmapPoints) {
+        L.circle([pt.lat, pt.lng], {
+          radius: 350,
+          color: '#a855f7',
+          fillColor: '#a855f7',
+          fillOpacity: 0.22,
+          weight: 1,
+        })
+          .bindPopup(`Pickup Demand (${pt.vehicleClass} &bull; ${pt.status})`)
+          .addTo(group);
+      }
+    }
+
     for (const d of drivers) {
       const color = !d.isOnline ? '#64748b' : d.isAvailable ? '#10b981' : '#f59e0b';
       L.circleMarker([d.lat, d.lng], {
@@ -58,14 +88,15 @@ export function FleetMap({ drivers }: { drivers: FleetDriverMarker[] }) {
         )
         .addTo(group);
     }
-  }, [drivers]);
+  }, [drivers, heatmapPoints, showHeatmap]);
 
   return (
     <div className="relative h-[360px] w-full overflow-hidden rounded-xl border border-slate-800">
       <div ref={containerRef} className="h-full w-full" />
-      <div className="pointer-events-none absolute left-3 top-3 z-[400] flex gap-2">
+      <div className="pointer-events-none absolute left-3 top-3 z-[400] flex flex-wrap gap-2">
         <span className="rounded-md bg-slate-950/90 px-2.5 py-1 text-xs text-slate-200">
           Green: Available &bull; Amber: On Trip &bull; Slate: Offline
+          {showHeatmap ? ' • Violet: Pickup Demand' : ''}
         </span>
         <span className="rounded-md bg-amber-500/20 px-2.5 py-1 text-xs font-medium text-amber-300 backdrop-blur">
           Simulated GPS Fleet Feed

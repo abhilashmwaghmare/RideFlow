@@ -1,0 +1,22 @@
+# ==============================================================================
+# RIDEFLOW — Repository Code Owners
+# Replace @abhilashmwaghmare with team handles (e.g. @org/backend-team) as the team grows.
+# ==============================================================================
+
+# Default maintainer
+* @abhilashmwaghmare
+
+# Frontend applications
+/frontend/ @abhilashmwaghmare
+
+# Backend microservices & shared contracts
+/shared/ @abhilashmwaghmare
+/services/ @abhilashmwaghmare
+/database/ @abhilashmwaghmare
+
+# DevOps, SRE, CI/CD & Cloud Infrastructure
+/infrastructure/ @abhilashmwaghmare
+/monitoring/ @abhilashmwaghmare
+/.github/ @abhilashmwaghmare
+/Jenkinsfile @abhilashmwaghmare
+/docker-compose.yml @abhilashmwaghmare
