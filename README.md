@@ -9,6 +9,17 @@
 - **Dual-Mode Event Bus (`EVENT_BUS=redis|kafka`):** Runs at `0m` extra RAM via Redis Pub/Sub in `light` (Free Tier) profile, or switches seamlessly to Apache Kafka KRaft (`-Xmx256m`) in `full` profile.
 - **Simulation Transparency:** Haversine distance/ETA calculations and classroom GPS driver movement are explicitly tagged (`isSimulated: true`, `routingSource: "haversine-simulated"`) in both API payloads and UI badges.
 
+## Live Application Screenshots
+
+### Customer App (`/`)
+![RideFlow Customer App](docs/screenshots/customer-app.jpg)
+
+### Driver Partner App (`/driver/`)
+![RideFlow Driver Partner App](docs/screenshots/driver-app.jpg)
+
+### Admin Operations Dashboard (`/admin/`)
+![RideFlow Admin Operations Dashboard](docs/screenshots/admin-dashboard.jpg)
+
 ## Quick Start (Docker Compose)
 
 1. Copy the example environment file:
