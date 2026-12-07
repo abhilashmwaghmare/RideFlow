@@ -345,11 +345,11 @@ helm rollback rideflow 1 -n rideflow
 
 ---
 
-## Bonus: Adding Free HTTPS / TLS in Production (Cloudflare or Certbot)
+## Bonus: Custom Domain & Free HTTPS / SSL Integration
 
-By default, Nginx listens on HTTP port `80` (`infrastructure/nginx/default.conf`) for zero-friction classroom & EC2 testing. For public HTTPS with a custom domain:
-1. **Easiest (`$0`):** Point a domain's DNS A record to `<EC2_PUBLIC_IP>` through **Cloudflare** (Proxy ON, SSL/TLS mode: Flexible or Full with Origin Cert) — zero extra RAM on the `t3.micro` host.
-2. **AWS Native:** Place an **AWS Application Load Balancer (ALB)** with an ACM TLS certificate in front of the EC2 target group on port `80` (note: ALB incurs hourly AWS charges outside Free Tier).
+For exact DNS `A` record steps, `.env` (`CORS_ORIGIN`) & Nginx `server_name` edits, Cloudflare zero-RAM SSL, Let's Encrypt Certbot on EC2 with auto-renewal cron, and Kubernetes `cert-manager` TLS, follow the full guide:
+- **[Custom Domain & HTTPS/SSL Integration Guide](domain-and-ssl-integration.md)**
+- **[Full-Stack Integration Guide (Database ↔ Backend ↔ Frontend)](../architecture/frontend-backend-database-integration.md)**
 
 ---
 

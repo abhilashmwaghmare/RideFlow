@@ -24,8 +24,10 @@
    EVENT_BUS=kafka docker compose --profile full up -d --build
    ```
 
-## Step-by-Step Deployment Guides (7 Ways)
-- **Master Multi-Way Playbook:** [docs/deployment/complete-deployment-guide.md](docs/deployment/complete-deployment-guide.md) — Local Docker Compose, Manual AWS EC2 Free Tier, Terraform IaC, **Jenkins CI/CD (`Jenkinsfile`)**, GitHub Actions CI/CD, Kubernetes (`kubectl`), and Helm Charts.
+## Step-by-Step Deployment, Integration & Domain Guides
+- **Master 7-Way Deployment Playbook:** [docs/deployment/complete-deployment-guide.md](docs/deployment/complete-deployment-guide.md) — Local Docker Compose, Manual AWS EC2 Free Tier, Terraform IaC, **Jenkins CI/CD (`Jenkinsfile`)**, GitHub Actions CI/CD, Kubernetes (`kubectl`), and Helm Charts.
+- **Full-Stack Integration (DB ↔ Backend ↔ Frontend):** [docs/architecture/frontend-backend-database-integration.md](docs/architecture/frontend-backend-database-integration.md) — Exact files to change for PostgreSQL/RDS, Redis, API Gateway, REST `/api/*`, and Socket.IO WebSockets.
+- **Custom Domain & Free HTTPS/SSL Setup:** [docs/deployment/domain-and-ssl-integration.md](docs/deployment/domain-and-ssl-integration.md) — DNS `A` records, Cloudflare SSL, Let's Encrypt Certbot on EC2, and Kubernetes `cert-manager` TLS.
 - **Focused Guides:** [Local Development](docs/deployment/local-development.md) | [Kubernetes (Minikube/kind)](docs/deployment/kubernetes-minikube-kind.md) | [AWS Free Tier & Teardown](docs/deployment/aws-free-tier-and-teardown.md)
 
 ## Service Ports & Free-Tier Memory Budget
